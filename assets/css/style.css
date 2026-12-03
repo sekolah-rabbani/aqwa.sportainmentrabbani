@@ -132,7 +132,7 @@ main > * + * { margin-top: var(--section); }
 }
 
 .brand { display: flex; align-items: center; flex: 0 0 auto; }
-.brand img { height: 40px; width: auto; }
+.brand img { height: 38px; width: auto; }
 
 .nav { display: flex; align-items: center; gap: clamp(14px, 2vw, 30px); margin-left: auto; }
 .nav a {
@@ -161,7 +161,7 @@ main > * + * { margin-top: var(--section); }
 .menu-toggle[aria-expanded="true"] span:first-child { transform: translateY(3.5px) rotate(45deg); }
 .menu-toggle[aria-expanded="true"] span:last-child { transform: translateY(-3.5px) rotate(-45deg); }
 
-/* ---------- hero ---------- */
+/* ---------- hero (carousel) ---------- */
 .hero {
   position: relative;
   height: clamp(470px, 72vh, 720px);
@@ -174,6 +174,27 @@ main > * + * { margin-top: var(--section); }
   background: var(--navy);
   transform: translateZ(0);
   -webkit-mask-image: -webkit-radial-gradient(white, black);
+}
+
+.hero-slides { position: absolute; inset: 0; }
+
+.hero-slide {
+  position: absolute; inset: 0;
+  opacity: 0; visibility: hidden;
+  transition: opacity .9s var(--ease), visibility .9s;
+  z-index: 0;
+}
+.hero-slide.is-active { opacity: 1; visibility: visible; z-index: 1; }
+
+/* banner slides: the artwork is the whole slide, nothing overlaid */
+.hero-banner {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--navy);
+}
+.hero-banner img {
+  width: 100%; height: 100%;
+  object-fit: contain; object-position: center;
+  display: block;
 }
 
 @keyframes hero-settle { from { transform: scale(1.07); } to { transform: scale(1); } }
@@ -238,6 +259,35 @@ main > * + * { margin-top: var(--section); }
 .hero-copy > *:nth-child(4) { animation-delay: .4s; }
 .hero-copy > *:nth-child(5) { animation-delay: .5s; }
 
+/* carousel controls: sit below the hero so banner artwork stays clean */
+.hero-nav {
+  position: relative; z-index: 5;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  margin-top: 14px;
+}
+
+.hero-arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 50%;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .08), 0 2px 10px rgba(10, 10, 10, .06);
+  transition: background-color .25s ease, transform .3s var(--ease), box-shadow .25s ease;
+}
+@media (hover: hover) {
+  .hero-arrow:hover { background: var(--navy); color: #fff; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(17, 16, 48, .2); }
+}
+
+.hero-dots { display: flex; align-items: center; gap: 7px; }
+.hero-dot {
+  width: 8px; height: 8px; border-radius: 999px; padding: 0;
+  background: rgba(10, 10, 10, .2);
+  transition: width .4s var(--ease), background-color .3s ease;
+}
+.hero-dot.is-active { width: 24px; background: var(--navy); }
+
+.hero :focus-visible { outline-color: var(--yellow); }
+
 /* ---------- stat bar ---------- */
 .stats {
   display: grid; grid-template-columns: repeat(3, 1fr);
@@ -262,6 +312,196 @@ main > * + * { margin-top: var(--section); }
 
 @media (hover: hover) {
   .stat-card:hover { transform: translateY(-6px); box-shadow: 0 0 0 1px rgba(10, 10, 10, .05), 0 18px 44px rgba(10, 10, 10, .1); }
+}
+
+/* ---------- jadwal & aturan ---------- */
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 40px);
+  padding: var(--pad);
+  background: #fff;
+  border-radius: var(--r);
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .05), 0 2px 24px rgba(10, 10, 10, .05);
+}
+@media (min-width: 940px) {
+  .schedule {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr);
+    align-items: center;
+    gap: clamp(32px, 4vw, 56px);
+  }
+}
+
+.schedule .section-heading { max-width: 18ch; }
+.schedule-sub { margin-top: 14px; max-width: 48ch; font-size: .98rem; line-height: 1.6; color: var(--mut); }
+
+/* --- schedule cards --- */
+.sched-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 20px);
+  margin-top: clamp(24px, 3vw, 34px);
+}
+
+.sched-card {
+  position: relative;
+  display: flex; flex-direction: column;
+  padding: clamp(18px, 2vw, 24px);
+  border-radius: var(--r-inner);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(10, 10, 10, .06);
+  overflow: hidden;
+}
+.sched-card::before {
+  content: "";
+  position: absolute; inset: 0 0 auto; height: 3px;
+}
+.sched-ikhwan::before { background: linear-gradient(90deg, #2f7d32, #57b64b); }
+.sched-akhwat::before { background: linear-gradient(90deg, #8e1b3f, #d34f77); }
+
+.sched-top { display: flex; align-items: center; gap: 11px; }
+.sched-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto;
+  width: 36px; height: 36px; border-radius: 50%;
+  color: #fff;
+}
+.sched-ikhwan .sched-icon { background: linear-gradient(135deg, #2f7d32, #57b64b); }
+.sched-akhwat .sched-icon { background: linear-gradient(135deg, #8e1b3f, #d34f77); }
+
+.sched-name {
+  font-size: 1.02rem; font-weight: 700; line-height: 1.15;
+  letter-spacing: -.01em; color: var(--ink);
+}
+.sched-chip {
+  margin-top: 3px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+  color: var(--mut);
+}
+.sched-ikhwan .sched-chip { color: #2f7d32; }
+.sched-akhwat .sched-chip { color: #a8234d; }
+
+/* mini calendar: the active days light up */
+.sched-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: clamp(14px, 1.8vw, 18px) 0;
+  max-width: 300px;
+}
+.sched-cal span {
+  display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  font-size: clamp(.58rem, .8vw, .7rem); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(10, 10, 10, .24);
+  background: rgba(10, 10, 10, .04);
+}
+.sched-cal--odd span:nth-child(odd),
+.sched-cal--even span:nth-child(even) {
+  color: #fff;
+  font-weight: 700;
+}
+.sched-cal--odd span:nth-child(odd) { background: linear-gradient(135deg, #2f7d32, #57b64b); }
+.sched-cal--even span:nth-child(even) { background: linear-gradient(135deg, #8e1b3f, #d34f77); }
+
+.sched-time {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: .76rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .08);
+}
+.sched-time svg { color: var(--mut); }
+
+.sched-hint {
+  margin-top: 14px;
+  font-size: .78rem; line-height: 1.5; color: var(--mut);
+}
+
+/* --- rules card with banner thumbnail --- */
+.schedule-media { margin: 0; width: 100%; }
+
+.rules-card {
+  position: relative;
+  padding: clamp(16px, 1.8vw, 20px);
+  border-radius: var(--r-inner);
+  background: var(--navy);
+  box-shadow: 0 18px 44px rgba(17, 16, 48, .22);
+  background-image: radial-gradient(120% 130% at 100% 0%, rgba(253, 207, 10, .16), transparent 58%);
+  max-width: 340px;
+  margin-inline: auto;
+}
+.rules-head { margin-bottom: 14px; }
+.rules-badge {
+  display: inline-block; margin-bottom: 8px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: .64rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--navy); background: var(--yellow);
+}
+.rules-head h3 {
+  font-size: 1rem; font-weight: 700; line-height: 1.3; color: #fff;
+}
+
+.rules-thumb {
+  position: relative; display: block; width: 100%;
+  padding: 0; border: 0; cursor: pointer;
+  border-radius: 12px; overflow: hidden;
+  background: #0d0c28;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
+  aspect-ratio: 3 / 4.4;
+}
+.rules-thumb img {
+  display: block; width: 100%; height: 100%;
+  object-fit: contain; object-position: center;
+  transition: transform .6s var(--ease), opacity .3s ease;
+}
+
+.rules-cta {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin-top: 12px;
+  font-size: .76rem; font-weight: 700; color: rgba(255, 255, 255, .78);
+}
+.rules-cta svg { color: var(--yellow); flex: 0 0 auto; }
+@media (hover: hover) {
+  .rules-thumb:hover img { transform: scale(1.03); opacity: .92; }
+}
+@media (hover: hover) {
+  .rules-thumb:hover img { transform: scale(1.03); opacity: .92; }
+}
+
+@media (max-width: 620px) {
+  .sched-cards { grid-template-columns: 1fr; }
+  .sched-cal span { font-size: .62rem; }
+}
+
+/* ---------- jadwal banner ---------- */
+.banner-figure { margin: 0; }
+
+.banner-zoom {
+  display: block; width: 100%; overflow: hidden;
+  border-radius: var(--r-inner);
+  background: var(--navy);
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .06), 0 10px 30px rgba(17, 16, 48, .14);
+  transition: transform .5s var(--ease), box-shadow .5s var(--ease);
+}
+.banner-zoom img { width: 100%; display: block; }
+
+@media (hover: hover) {
+  .banner-zoom:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 1px rgba(10, 10, 10, .06), 0 20px 44px rgba(17, 16, 48, .2);
+  }
+}
+
+.banner-figure figcaption {
+  margin-top: 12px;
+  font-size: .8rem; color: var(--mut);
 }
 
 /* ---------- showcase / fasilitas ---------- */
@@ -346,17 +586,6 @@ main > * + * { margin-top: var(--section); }
 .slide.active { opacity: 1; }
 
 .caption { margin-top: 12px; font-size: .8rem; color: var(--mut); }
-
-.ref-badge {
-  position: absolute; right: 12px; bottom: 12px; z-index: 3;
-  padding: 5px 10px; border-radius: 999px;
-  font-size: .68rem; font-weight: 700; letter-spacing: .04em;
-  color: #fff; background: rgba(10, 9, 34, .62);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28);
-  pointer-events: none;
-}
-.ref-hero { top: 16px; right: 16px; bottom: auto; }
 
 /* ---------- programs ---------- */
 .program-grid {
@@ -529,8 +758,13 @@ main > * + * { margin-top: var(--section); }
   box-shadow: 0 0 0 1px rgba(10, 10, 10, .05), 0 2px 24px rgba(10, 10, 10, .05);
   transition: transform .6s var(--ease), box-shadow .6s var(--ease);
 }
-.testi-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--paper); }
 .testi-body { padding: 22px 24px 28px; display: flex; flex-direction: column; }
+.testi-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin-bottom: 14px;
+  border-radius: 50%; background: var(--navy); color: var(--yellow);
+  font-size: 1.05rem; font-weight: 700; letter-spacing: 0;
+}
 .testi-body h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
 .testi-quote { font-size: .92rem; line-height: 1.6; color: var(--body); }
 
@@ -603,7 +837,7 @@ main > * + * { margin-top: var(--section); }
   gap: clamp(28px, 4vw, 64px);
   padding-bottom: clamp(28px, 4vw, 44px);
 }
-.footer-logo img { height: 46px; width: auto; margin-bottom: 18px; }
+.footer-logo img { height: 42px; width: auto; margin-bottom: 18px; }
 .footer-tagline { max-width: 36ch; font-size: .92rem; line-height: 1.6; color: var(--mut); }
 
 .footer-social { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
@@ -702,7 +936,7 @@ main > * + * { margin-top: var(--section); }
   :root { --r: 22px; --r-inner: 16px; --section: 44px; --tight: 14px; --pad: 26px; --edge: 20px; }
 
   .header-inner { min-height: 64px; gap: 12px; }
-  .brand img { height: 36px; }
+  .brand img { height: 30px; }
 
   .nav {
     position: fixed; inset: 64px 0 auto; z-index: 99;
@@ -721,11 +955,24 @@ main > * + * { margin-top: var(--section); }
   .menu-toggle { display: flex; }
 
   .hero { height: auto; min-height: 0; margin-top: 12px; }
-  .hero-img { position: relative; height: 300px; }
+  .hero-slides { position: relative; inset: auto; }
+  .hero-slide { position: relative; inset: auto; display: none; }
+  .hero-slide.is-active { display: block; }
+
+  .hero-img { position: relative; height: 260px; }
   .hero-scrim {
     background: linear-gradient(0deg, rgba(10, 9, 34, .96) 0%, rgba(10, 9, 34, .55) 55%, rgba(10, 9, 34, .35) 100%);
   }
   .hero-copy { position: relative; inset: auto; padding: 28px 24px 32px; margin-top: -110px; }
+
+  /* On phones only the main (photo) hero is shown, so banners never break the layout */
+  .hero-banner.is-mobile-hidden { display: none; }
+
+  /* banner slides on phones: show the artwork whole, no cropping */
+  .hero-banner { aspect-ratio: 16 / 10; background: var(--navy); }
+  .hero-banner img { object-fit: cover; object-position: center; }
+
+  .hero-nav { margin-top: 12px; }
   .hero .eyebrow { font-size: .66rem; letter-spacing: .1em; margin-bottom: 12px; }
   .hero-title { font-size: clamp(2rem, 9.6vw, 2.7rem); line-height: 1.03; margin-bottom: 14px; }
   .hero-blurb { font-size: .94rem; margin-bottom: 24px; }
