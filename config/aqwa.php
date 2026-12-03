@@ -29,6 +29,9 @@ return [
         */
         'fee_borne_by' => env('TRIPAY_FEE_BORNE_BY', 'merchant'),
 
+        // Halaman simulasi pembayaran (untuk testing lokal)
+        'simulator' => env('TRIPAY_SIMULATOR', false),
+
         'fees' => [
             'va_flat' => (int) env('TRIPAY_FEE_VA', 4250),
             'va_bca' => (int) env('TRIPAY_FEE_VA_BCA', 5500),

@@ -1,7 +1,7 @@
 <footer class="site-footer">
   <div class="footer-top">
     <div class="footer-brand">
-      <div class="footer-logo"><img src="{{ asset('assets/img/logo-white.png') }}" alt="AQWA Gym & Fitness Center" width="760" height="391" loading="lazy"></div>
+      <div class="footer-logo"><img src="{{ asset('assets/img/logo.png') }}" alt="AQWA Gym & Fitness Center" width="760" height="391" loading="lazy"></div>
       <p class="footer-tagline">Gym &amp; fitness center di Ujung Berung, Bandung. Laki &amp; perempuan dipisah, dengan akses coach langsung.</p>
       <div class="footer-social">
         <a href="{{ config('aqwa.instagram') }}" target="_blank" rel="noopener" aria-label="Instagram AQWA">

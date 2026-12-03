@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Member\DashboardController;
+use App\Http\Controllers\PaymentSimulatorController;
 use App\Http\Controllers\TripayCallbackController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,4 +42,8 @@ Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('
 
 // Tripay webhook (no auth, verified by signature)
 Route::post('/tripay/callback', TripayCallbackController::class)->name('tripay.callback');
+
+// Simulator pembayaran (hanya local / TRIPAY_SIMULATOR=true)
+Route::get('/simulator', [PaymentSimulatorController::class, 'index'])->name('simulator.index');
+Route::post('/simulator', [PaymentSimulatorController::class, 'pay'])->name('simulator.pay');
 

@@ -51,6 +51,18 @@
       @endif
     </article>
 
+    @if ($membership)
+      <article class="dash-card dash-card--card" style="grid-column: 1 / -1;">
+        <p class="dash-label">Kartu member</p>
+        <div style="max-width:640px;">
+          @include('components.member-card', ['membership' => $membership])
+        </div>
+        <p class="dash-meta" style="margin-top:12px;">
+          Tunjukkan QR ini saat check-in di gym.
+        </p>
+      </article>
+    @endif
+
     <article class="dash-card">
       <p class="dash-label">Jadwal kamu</p>
       @if ($user->gender === 'ikhwan')
