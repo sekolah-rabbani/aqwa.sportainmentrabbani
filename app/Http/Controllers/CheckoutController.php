@@ -2,30 +2,51 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PaymentSuccessMail;
 use App\Models\Membership;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Models\User;
+use App\Services\MailService;
 use App\Services\TripayService;
+use App\Services\UniqueCodeService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
-    public function __construct(private readonly TripayService $tripay) {}
+    public function __construct(
+        private readonly TripayService $tripay,
+        private readonly UniqueCodeService $uniqueCode,
+        private readonly MailService $mail,
+    ) {}
 
     public function index(Request $request): View
     {
         $plans = Plan::active()->get();
-        $selected = $plans->firstWhere('code', $request->query('plan')) ?? $plans->firstWhere('is_popular') ?? $plans->first();
+        $selected = $plans->firstWhere('code', $request->query('plan'))
+            ?? $plans->firstWhere('is_popular')
+            ?? $plans->first();
 
         return view('checkout.index', [
             'plans' => $plans,
             'selected' => $selected,
             'channels' => $this->tripay->channels(),
             'tripayReady' => $this->tripay->isConfigured(),
+            'manual' => config('aqwa.manual'),
+            'plansJson' => $plans->map(fn ($p) => [
+                'code' => $p->code,
+                'name' => $p->name,
+                'months' => $p->duration_months,
+                'price' => $p->price,
+            ])->values(),
         ]);
     }
 
@@ -33,31 +54,72 @@ class CheckoutController extends Controller
     {
         $data = $request->validate([
             'plan' => ['required', 'exists:aq_plans,code'],
+            'payment_type' => ['required', 'in:tripay,manual'],
             'method' => ['nullable', 'string', 'max:40'],
+
+            'create_account' => ['nullable', 'boolean'],
+            'name' => ['nullable', 'required_if:create_account,1', 'string', 'max:100'],
+            'email' => ['nullable', 'required_if:create_account,1', 'email', 'max:150', 'unique:aq_users,email'],
+            'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', 'unique:aq_users,phone'],
+            'gender' => ['nullable', 'required_if:create_account,1', 'in:ikhwan,akhwat'],
+            'password' => ['nullable', 'required_if:create_account,1', 'string', 'min:8', 'confirmed'],
+        ], [
+            'email.unique' => 'Email ini sudah terdaftar. Silakan masuk dulu.',
+            'phone.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk dulu.',
         ]);
 
         $plan = Plan::where('code', $data['plan'])->firstOrFail();
+        $user = $request->user();
 
-        $order = DB::transaction(function () use ($request, $plan, $data) {
-            $order = Order::create([
-                'user_id' => $request->user()->id,
-                'plan_id' => $plan->id,
-                'amount' => $plan->price,
-                'fee' => 0,
-                'total' => $plan->price,
-                'status' => 'unpaid',
-                'payment_method' => $data['method'] ?? null,
-                'expires_at' => now()->addDay(),
+        if (! $user) {
+            if (! $request->boolean('create_account')) {
+                throw ValidationException::withMessages([
+                    'email' => 'Buat akun dulu atau masuk, supaya membership tersimpan.',
+                ]);
+            }
+
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'gender' => $data['gender'],
+                'password' => Hash::make($data['password']),
             ]);
 
-            if ($this->tripay->isConfigured() && ! empty($data['method'])) {
+            Auth::login($user);
+            $request->session()->regenerate();
+        }
+
+        $order = DB::transaction(function () use ($user, $plan, $data) {
+            $isManual = $data['payment_type'] === 'manual';
+
+            $code = $isManual ? $this->uniqueCode->generate() : null;
+            $total = $isManual
+                ? $this->uniqueCode->totalWithCode($plan->price, $code)
+                : $plan->price;
+
+            $order = Order::create([
+                'user_id' => $user->id,
+                'plan_id' => $plan->id,
+                'payment_type' => $data['payment_type'],
+                'base_amount' => $plan->price,
+                'unique_code' => $code,
+                'amount' => $plan->price,
+                'fee' => 0,
+                'total' => $total,
+                'status' => 'unpaid',
+                'payment_method' => $data['method'] ?? null,
+                'expires_at' => now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
+            ]);
+
+            if (! $isManual && $this->tripay->isConfigured() && ! empty($data['method'])) {
                 $result = $this->tripay->createTransaction([
                     'method' => $data['method'],
                     'merchant_ref' => $order->reference,
                     'amount' => $order->total,
-                    'customer_name' => $request->user()->name,
-                    'customer_email' => $request->user()->email,
-                    'customer_phone' => $request->user()->phone ?? '08000000000',
+                    'customer_name' => $user->name,
+                    'customer_email' => $user->email,
+                    'customer_phone' => $user->phone ?? '08000000000',
                     'order_items' => [[
                         'sku' => $plan->code,
                         'name' => 'Membership '.$plan->name,
@@ -87,29 +149,70 @@ class CheckoutController extends Controller
             return redirect()->away($order->checkout_url);
         }
 
-        return redirect()->route('checkout.show', $order->reference)
-            ->with('status', 'Pesanan dibuat. Instruksi pembayaran akan dikirim setelah pembayaran online aktif.');
+        return redirect()->route('checkout.show', $order->reference);
     }
 
     public function show(Order $order): View
     {
         abort_unless($order->user_id === auth()->id(), 403);
 
-        return view('checkout.show', ['order' => $order->load('plan')]);
+        return view('checkout.show', [
+            'order' => $order->load('plan'),
+            'manual' => config('aqwa.manual'),
+        ]);
+    }
+
+    /**
+     * User menandai "Saya sudah bayar" + upload bukti (opsional).
+     */
+    public function claimPaid(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($order->user_id === auth()->id(), 403);
+
+        if ($order->status === 'paid') {
+            return back()->with('status', 'Pesanan ini sudah lunas.');
+        }
+
+        $data = $request->validate([
+            'proof' => ['nullable', 'image', 'max:4096', 'mimes:jpg,jpeg,png,webp'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $path = $order->proof_path;
+
+        if ($request->hasFile('proof')) {
+            if ($path) {
+                Storage::disk('public')->delete($path);
+            }
+            $path = $request->file('proof')->store('payment-proofs', 'public');
+        }
+
+        $order->update([
+            'proof_path' => $path,
+            'claimed_paid_at' => now(),
+            'admin_note' => $data['note'] ?? $order->admin_note,
+        ]);
+
+        return back()->with('status', 'Terima kasih! Konfirmasi pembayaranmu sudah kami terima dan akan diverifikasi admin.');
     }
 
     /**
      * Aktifkan membership setelah pembayaran lunas.
+     * Tanggal mulai mengikuti pilihan user saat pendaftaran (kalau masih di depan),
+     * kalau sudah lewat dipakai hari ini.
      */
     public function activate(Order $order): Membership
     {
-        $order->update(['status' => 'paid', 'paid_at' => now()]);
+        $order->update(['status' => 'paid', 'paid_at' => now(), 'verified_at' => now()]);
 
         $plan = $order->plan;
-        $startsAt = now()->startOfDay();
+        $user = $order->user;
+
+        $preferred = $user?->preferred_start_date;
+        $startsAt = ($preferred && $preferred->isFuture()) ? $preferred->copy() : now()->startOfDay();
         $endsAt = $startsAt->copy()->addMonths($plan->duration_months);
 
-        return Membership::create([
+        $membership = Membership::create([
             'user_id' => $order->user_id,
             'plan_id' => $plan->id,
             'member_code' => 'AQW-'.Str::upper(Str::random(8)),
@@ -117,5 +220,12 @@ class CheckoutController extends Controller
             'ends_at' => $endsAt,
             'status' => 'active',
         ]);
+
+        $order->load('user', 'plan');
+        if ($order->user) {
+            $this->mail->send($order->user, new PaymentSuccessMail($order), 'payment-success');
+        }
+
+        return $membership;
     }
 }

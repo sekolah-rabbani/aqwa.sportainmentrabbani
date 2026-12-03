@@ -5,7 +5,7 @@
 
       <!-- slide 1: foto + teks -->
       <div class="hero-slide is-active" data-type="photo">
-        <img class="hero-img" src="{{ asset('assets/img/hero-gym.webp') }}" alt="Area latihan beban di AQWA Gym" fetchpriority="high">
+        <img class="hero-img" src="{{ asset('assets/img/hero-gym.webp') }}" alt="Area latihan AQWA Gym dengan mesin beban lengkap" fetchpriority="high">
         <div class="hero-scrim"></div>
         <div class="hero-copy">
           <p class="eyebrow">AQWA GYM &amp; FITNESS CENTER · UJUNG BERUNG, BANDUNG</p>

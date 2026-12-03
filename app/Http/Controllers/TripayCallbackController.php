@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\MailService;
 use App\Services\TripayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ class TripayCallbackController extends Controller
     public function __construct(
         private readonly TripayService $tripay,
         private readonly CheckoutController $checkout,
+        private readonly MailService $mail,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -54,6 +56,11 @@ class TripayCallbackController extends Controller
 
             if ($status === 'PAID' && $order->status !== 'paid') {
                 $this->checkout->activate($order);
+
+                $order->load('user', 'plan');
+                if ($order->user) {
+                    $this->mail->send($order->user, new \App\Mail\PaymentSuccessMail($order), 'payment-success');
+                }
             } elseif (in_array($status, ['EXPIRED', 'FAILED'], true)) {
                 $order->update(['status' => strtolower($status)]);
             }

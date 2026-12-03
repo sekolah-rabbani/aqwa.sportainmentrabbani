@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Mail\VerifyEmailMail;
+use App\Mail\WelcomeMail;
+use App\Models\Plan;
+use App\Models\User;
+use App\Services\MailService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
+
+class RegisterController extends Controller
+{
+    public function __construct(private readonly MailService $mail) {}
+
+    public function show(Request $request): View
+    {
+        return view('auth.register-wizard', [
+            'plans' => Plan::active()->get(),
+            'preselectedPlan' => $request->query('plan'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            // Data diri
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:150', 'unique:aq_users,email'],
+            'gender' => ['required', 'in:ikhwan,akhwat'],
+            'phone' => ['required', 'string', 'max:20', 'unique:aq_users,phone'],
+            'weight_kg' => ['required', 'numeric', 'min:25', 'max:300'],
+            'height_cm' => ['required', 'numeric', 'min:100', 'max:250'],
+            'address' => ['required', 'string', 'max:500'],
+
+            // Kontak darurat
+            'emergency_name' => ['nullable', 'string', 'max:100'],
+            'emergency_relation' => ['nullable', 'string', 'max:60'],
+            'emergency_phone' => ['nullable', 'string', 'max:20'],
+
+            // Kesehatan
+            'health_conditions' => ['required', 'array', 'min:1'],
+            'health_conditions.*' => ['string', 'in:riwayat_cedera,penyakit_jantung,asma,tidak_ada,lainnya'],
+            'health_notes' => ['nullable', 'string', 'max:1000'],
+            'on_medication' => ['required', 'boolean'],
+            'activity_level' => ['required', 'in:pemula,menengah,lanjutan'],
+
+            // Tujuan
+            'goals' => ['required', 'array', 'min:1'],
+            'goals.*' => ['string', 'in:turunkan_berat,ambah_massa,kebugaran,lainnya'],
+            'goals_notes' => ['nullable', 'string', 'max:1000'],
+            'preferred_times' => ['required', 'array', 'min:1'],
+            'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
+
+            // Keanggotaan
+            'interested_plan_code' => ['nullable', 'string', 'exists:aq_plans,code'],
+            'preferred_start_date' => ['required', 'date', 'after_or_equal:today'],
+
+            // Persetujuan
+            'terms_accepted' => ['accepted'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'terms_accepted.accepted' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
+            'health_conditions.required' => 'Pilih minimal satu kondisi kesehatan.',
+            'goals.required' => 'Pilih minimal satu tujuan latihan.',
+            'preferred_times.required' => 'Pilih minimal satu preferensi waktu latihan.',
+        ]);
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'],
+            'gender' => $data['gender'],
+            'password' => Hash::make($data['password']),
+            'weight_kg' => $data['weight_kg'],
+            'height_cm' => $data['height_cm'],
+            'address' => $data['address'],
+            'emergency_name' => $data['emergency_name'] ?? null,
+            'emergency_relation' => $data['emergency_relation'] ?? null,
+            'emergency_phone' => $data['emergency_phone'] ?? null,
+            'health_conditions' => $data['health_conditions'],
+            'health_notes' => $data['health_notes'] ?? null,
+            'on_medication' => (bool) $data['on_medication'],
+            'activity_level' => $data['activity_level'],
+            'goals' => $data['goals'],
+            'goals_notes' => $data['goals_notes'] ?? null,
+            'preferred_times' => $data['preferred_times'],
+            'interested_plan_code' => $data['interested_plan_code'] ?? null,
+            'preferred_start_date' => $data['preferred_start_date'],
+            'terms_accepted' => true,
+            'terms_accepted_at' => now(),
+            'terms_version' => 'v1.0',
+            'profile_completed_at' => now(),
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $this->sendVerification($user);
+        $this->mail->send($user, new WelcomeMail($user), 'welcome');
+
+        return redirect()->route('dashboard')
+            ->with('status', 'Akun berhasil dibuat. Cek email untuk verifikasi.');
+    }
+
+    public function verify(Request $request, int $id, string $hash): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        if (! hash_equals(sha1($user->email), $hash)) {
+            throw ValidationException::withMessages(['email' => 'Tautan verifikasi tidak valid.']);
+        }
+
+        if (! $request->hasValidSignature()) {
+            return redirect()->route('dashboard')
+                ->with('error', 'Tautan verifikasi sudah kedaluwarsa. Kirim ulang dari dashboard.');
+        }
+
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return redirect()->route('dashboard')
+            ->with('status', 'Email berhasil diverifikasi. Terima kasih!');
+    }
+
+    public function resend(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user->email_verified_at) {
+            return back()->with('status', 'Email kamu sudah terverifikasi.');
+        }
+
+        $this->sendVerification($user);
+
+        return back()->with('status', 'Email verifikasi sudah dikirim ulang.');
+    }
+
+    private function sendVerification(User $user): void
+    {
+        $url = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)]
+        );
+
+        $this->mail->send($user, new VerifyEmailMail($user, $url), 'verify-email');
+    }
+}

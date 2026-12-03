@@ -15,6 +15,9 @@ class Order extends Model
         'reference',
         'user_id',
         'plan_id',
+        'payment_type',
+        'base_amount',
+        'unique_code',
         'amount',
         'fee',
         'total',
@@ -23,7 +26,12 @@ class Order extends Model
         'payment_channel',
         'tripay_reference',
         'checkout_url',
+        'proof_path',
         'paid_at',
+        'claimed_paid_at',
+        'verified_at',
+        'verified_by',
+        'admin_note',
         'expires_at',
         'meta',
     ];
@@ -32,9 +40,13 @@ class Order extends Model
     {
         return [
             'paid_at' => 'datetime',
+            'claimed_paid_at' => 'datetime',
+            'verified_at' => 'datetime',
             'expires_at' => 'datetime',
             'meta' => 'array',
             'amount' => 'integer',
+            'base_amount' => 'integer',
+            'unique_code' => 'integer',
             'fee' => 'integer',
             'total' => 'integer',
         ];

@@ -16,6 +16,26 @@
     </form>
   </div>
 
+  @if (session('status'))
+    <div class="alert alert-info">{{ session('status') }}</div>
+  @endif
+  @if (session('error'))
+    <div class="alert alert-error">{{ session('error') }}</div>
+  @endif
+
+  @unless ($user->email_verified_at)
+    <div class="verify-banner">
+      <div class="verify-banner-text">
+        <strong>Email belum diverifikasi</strong>
+        <p>Verifikasi email supaya kamu bisa menerima informasi tagihan dan pengingat pembayaran.</p>
+      </div>
+      <form method="POST" action="{{ route('verification.resend') }}">
+        @csrf
+        <button class="btn btn-solid btn-sm" type="submit">Kirim ulang email</button>
+      </form>
+    </div>
+  @endunless
+
   <div class="dash-grid">
     <article class="dash-card dash-card--member">
       <p class="dash-label">Membership</p>
@@ -26,7 +46,7 @@
         <p class="dash-code">Kode member: <strong>{{ $membership->member_code }}</strong></p>
       @else
         <p class="dash-big">Belum aktif</p>
-        <p class="dash-meta">Pilih paket untuk mulai latihan.</p>
+        <p class="dash-meta">Akun sudah dibuat. Pilih paket untuk mulai latihan.</p>
         <a class="btn btn-solid btn-sm" href="{{ route('checkout.index') }}">Pilih paket</a>
       @endif
     </article>
@@ -42,6 +62,22 @@
       @else
         <p class="dash-big">Belum dipilih</p>
         <p class="dash-meta">Atur jadwal latihanmu.</p>
+      @endif
+    </article>
+
+    <article class="dash-card">
+      <p class="dash-label">Profil fisik</p>
+      @if ($user->weight_kg && $user->height_cm)
+        <div class="dash-metrics">
+          <div><span>Berat</span><strong>{{ rtrim(rtrim((string) $user->weight_kg, '0'), '.') }} kg</strong></div>
+          <div><span>Tinggi</span><strong>{{ rtrim(rtrim((string) $user->height_cm, '0'), '.') }} cm</strong></div>
+          <div><span>BMI</span><strong>{{ $user->bmi }} <em>{{ $user->bmi_category }}</em></strong></div>
+        </div>
+      @else
+        <p class="dash-meta">Data fisik belum lengkap.</p>
+      @endif
+      @if ($user->activity_level)
+        <p class="dash-meta" style="margin-top:10px;">Tingkat aktivitas: <strong>{{ ucfirst($user->activity_level) }}</strong></p>
       @endif
     </article>
 
@@ -67,6 +103,24 @@
       @empty
         <p class="dash-meta">Belum ada catatan kehadiran.</p>
       @endforelse
+    </article>
+
+    <article class="dash-card">
+      <p class="dash-label">Tujuan latihan</p>
+      @if ($user->goals)
+        <div class="dash-tags">
+          @foreach ($user->goals as $goal)
+            <span class="dash-tag">{{ ucwords(str_replace('_', ' ', $goal)) }}</span>
+          @endforeach
+        </div>
+      @else
+        <p class="dash-meta">Belum diisi.</p>
+      @endif
+      @if ($user->preferred_times)
+        <p class="dash-meta" style="margin-top:12px;">Waktu favorit:
+          <strong>{{ collect($user->preferred_times)->map(fn ($t) => ucfirst($t))->join(', ') }}</strong>
+        </p>
+      @endif
     </article>
   </div>
 </section>

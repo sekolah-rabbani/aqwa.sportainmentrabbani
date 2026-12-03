@@ -23,4 +23,18 @@ return [
         'sandbox_url' => 'https://tripay.co.id/api-sandbox',
         'production_url' => 'https://tripay.co.id/api',
     ],
+
+    /*
+    | Transfer manual: rekening tujuan & instruksi.
+    | Bisa diubah lewat .env tanpa menyentuh kode.
+    */
+    'manual' => [
+        'enabled' => env('MANUAL_PAYMENT_ENABLED', true),
+        'bank_name' => env('MANUAL_BANK_NAME', 'BANK TESTER'),
+        'account_number' => env('MANUAL_ACCOUNT_NUMBER', '12345678'),
+        'account_holder' => env('MANUAL_ACCOUNT_HOLDER', 'AQWA GYM & FITNESS CENTER'),
+        'unique_code_min' => 1,
+        'unique_code_max' => 999,
+        'expires_hours' => env('MANUAL_EXPIRES_HOURS', 24),
+    ],
 ];

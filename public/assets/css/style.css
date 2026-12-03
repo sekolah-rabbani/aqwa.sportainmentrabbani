@@ -1215,3 +1215,30 @@ main > * + * { margin-top: var(--section); }
 .dash-status--paid { background: #e6f6ec; color: #1c6b3a; }
 .dash-status--unpaid { background: #fff4e0; color: #8a5a00; }
 .dash-status--failed, .dash-status--expired { background: #fdecec; color: #8a1c1c; }
+
+/* ---------- verify banner ---------- */
+.verify-banner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 18px; flex-wrap: wrap;
+  margin-bottom: var(--tight);
+  padding: 18px 22px;
+  border-radius: var(--r-inner);
+  background: #fff8e1;
+  box-shadow: inset 0 0 0 1px rgba(253, 207, 10, .55);
+}
+.verify-banner-text strong { display: block; font-size: .95rem; margin-bottom: 4px; }
+.verify-banner-text p { margin: 0; font-size: .85rem; line-height: 1.5; color: var(--body); }
+
+/* ---------- dashboard metrics ---------- */
+.dash-metrics { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-top: 4px; }
+.dash-metrics > div { display: flex; flex-direction: column; gap: 2px; }
+.dash-metrics span { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.dash-metrics strong { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-metrics em { font-style: normal; font-size: .72rem; font-weight: 700; color: var(--mut); }
+
+.dash-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+.dash-tag {
+  padding: 5px 12px; border-radius: 999px;
+  font-size: .76rem; font-weight: 600;
+  background: rgba(17, 16, 48, .06); color: var(--body);
+}

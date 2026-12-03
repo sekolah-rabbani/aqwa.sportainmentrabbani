@@ -38,11 +38,11 @@
 
     <div class="showcase-image">
       <div class="slideshow">
-        <img class="slide active" src="{{ asset('assets/img/space-1.webp') }}" alt="Ruang latihan AQWA dengan mesin beban" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-2.webp') }}" alt="Mesin beban di lantai latihan AQWA" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-3.webp') }}" alt="Alat cable dan bench AQWA" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-4.webp') }}" alt="Rak dumbbell di AQWA" loading="lazy">
+        <img class="slide active" src="{{ asset('assets/img/space-1.webp') }}" alt="Area latihan AQWA dengan mesin beban" loading="lazy">
+        <img class="slide" src="{{ asset('assets/img/space-2.webp') }}" alt="Ruang latihan AQWA" loading="lazy">
+        <img class="slide" src="{{ asset('assets/img/space-3.webp') }}" alt="Mesin cable dan functional trainer AQWA" loading="lazy">
+        <img class="slide" src="{{ asset('assets/img/space-4.webp') }}" alt="Rak dumbbell AQWA" loading="lazy">
       </div>
-      <p class="caption">Foto interior asli AQWA.</p>
+      <p class="caption">Foto asli interior AQWA.</p>
     </div>
   </section>
