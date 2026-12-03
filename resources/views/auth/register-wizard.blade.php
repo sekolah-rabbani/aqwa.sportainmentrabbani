@@ -89,6 +89,71 @@
   }
   .wiz-choice input:focus-visible + span { outline: 2px solid var(--navy); outline-offset: 2px; }
 
+  /* multiple choice: square checkbox style so users know they can pick many */
+  .wiz-choices--multi .wiz-choice span {
+    border-radius: 12px;
+    padding: 11px 16px;
+  }
+  .wiz-choices--multi .wiz-choice span::before {
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1.5px rgba(10,10,10,.25);
+  }
+  .wiz-choices--multi .wiz-choice input:checked + span::before {
+    border-radius: 4px;
+    background: var(--yellow);
+    box-shadow: inset 0 0 0 1px var(--navy);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23111030' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 11px;
+  }
+
+  /* gender picker: two big cards */
+  .gender-pick { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  @media (max-width: 520px) { .gender-pick { grid-template-columns: 1fr; } }
+  .gender-opt { position: relative; }
+  .gender-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .gender-opt-body {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 18px; border-radius: 16px;
+    background: var(--paper); box-shadow: inset 0 0 0 1px rgba(10,10,10,.09);
+    cursor: pointer; transition: all .28s var(--ease);
+  }
+  .gender-opt-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 1px rgba(10,10,10,.07);
+    color: var(--mut); transition: all .28s var(--ease);
+  }
+  .gender-opt-text { display: flex; flex-direction: column; gap: 2px; }
+  .gender-opt-title { font-size: .95rem; font-weight: 700; }
+  .gender-opt-sub { font-size: .76rem; color: var(--mut); }
+  .gender-opt input:checked + .gender-opt-body {
+    background: #fff;
+    box-shadow: inset 0 0 0 2px var(--navy), 0 10px 26px rgba(17,16,48,.12);
+    transform: translateY(-2px);
+  }
+  .gender-opt input:checked + .gender-opt-body .gender-opt-icon {
+    background: var(--navy); color: var(--yellow);
+  }
+  .gender-opt input:focus-visible + .gender-opt-body { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+  /* password with eye toggle */
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 46px !important; }
+  .pw-toggle {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 9px;
+    color: var(--mut); transition: color .2s ease, background-color .2s ease;
+  }
+  .pw-toggle:hover { color: var(--ink); background: rgba(10,10,10,.05); }
+  .pw-toggle svg { pointer-events: none; }
+
+  /* conditional "lainnya" field */
+  .wiz-extra { display: none; margin-top: 10px; }
+  .wiz-extra.is-visible { display: block; }
+
   /* plan cards */
   .wiz-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   @media (max-width: 720px) { .wiz-plans { grid-template-columns: 1fr; } }
@@ -230,14 +295,30 @@
 
           <div class="wiz-field span-2">
             <span>Jenis kelamin <em>*</em></span>
-            <div class="wiz-choices">
-              <label class="wiz-choice">
+            <div class="gender-pick">
+              <label class="gender-opt">
                 <input type="radio" name="gender" value="ikhwan" @checked(old('gender') === 'ikhwan') required>
-                <span>Ikhwan — tanggal ganjil</span>
+                <span class="gender-opt-body">
+                  <span class="gender-opt-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
+                  </span>
+                  <span class="gender-opt-text">
+                    <span class="gender-opt-title">Ikhwan</span>
+                    <span class="gender-opt-sub">Latihan tanggal ganjil</span>
+                  </span>
+                </span>
               </label>
-              <label class="wiz-choice">
+              <label class="gender-opt">
                 <input type="radio" name="gender" value="akhwat" @checked(old('gender') === 'akhwat') required>
-                <span>Akhwat — tanggal genap</span>
+                <span class="gender-opt-body">
+                  <span class="gender-opt-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M12 12v9"/><path d="M8.5 17.5h7"/></svg>
+                  </span>
+                  <span class="gender-opt-text">
+                    <span class="gender-opt-title">Akhwat</span>
+                    <span class="gender-opt-sub">Latihan tanggal genap</span>
+                  </span>
+                </span>
               </label>
             </div>
             <p class="wiz-hint">Jenis kelamin menentukan jadwal latihan: Ikhwan di tanggal ganjil, Akhwat di tanggal genap.</p>
@@ -290,7 +371,7 @@
 
         <div class="wiz-field" style="margin-bottom:20px;">
           <span>Kondisi kesehatan khusus <em>*</em></span>
-          <div class="wiz-choices">
+          <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
               <input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', old('health_conditions', [])))>
               <span>Tidak ada</span>
@@ -308,16 +389,16 @@
               <span>Asma</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="lainnya" @checked(in_array('lainnya', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="lainnya" id="healthLainnya" @checked(in_array('lainnya', old('health_conditions', [])))>
               <span>Lainnya</span>
             </label>
           </div>
-          <p class="wiz-hint">Pilih semua yang sesuai. Kalau memilih "Lainnya", jelaskan di kolom bawah.</p>
+          <p class="wiz-hint">Boleh pilih lebih dari satu. Kalau memilih "Lainnya", jelaskan di kolom bawah.</p>
         </div>
 
-        <label class="wiz-field" style="margin-bottom:20px;">
-          <span>Deskripsi kondisi kesehatan</span>
-          <textarea name="health_notes" placeholder="Jelaskan riwayat kesehatan atau kondisi khusus lainnya">{{ old('health_notes') }}</textarea>
+        <label class="wiz-field wiz-extra" id="healthNotesWrap" style="margin-bottom:20px;">
+          <span>Jelaskan kondisi lainnya <em>*</em></span>
+          <textarea name="health_notes" id="healthNotes" placeholder="Jelaskan riwayat kesehatan atau kondisi khusus lainnya">{{ old('health_notes') }}</textarea>
         </label>
 
         <div class="wiz-field" style="margin-bottom:20px;">
@@ -360,7 +441,7 @@
 
         <div class="wiz-field" style="margin-bottom:20px;">
           <span>Tujuan utama bergabung <em>*</em></span>
-          <div class="wiz-choices">
+          <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
               <input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', old('goals', [])))>
               <span>Menurunkan berat badan</span>
@@ -374,20 +455,21 @@
               <span>Meningkatkan kebugaran</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="lainnya" @checked(in_array('lainnya', old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="lainnya" id="goalsLainnya" @checked(in_array('lainnya', old('goals', [])))>
               <span>Lainnya</span>
             </label>
           </div>
+          <p class="wiz-hint">Boleh pilih lebih dari satu.</p>
         </div>
 
-        <label class="wiz-field" style="margin-bottom:20px;">
-          <span>Tujuan lainnya</span>
-          <textarea name="goals_notes" placeholder="Ceritakan target atau tujuan lainmu">{{ old('goals_notes') }}</textarea>
+        <label class="wiz-field wiz-extra" id="goalsNotesWrap" style="margin-bottom:20px;">
+          <span>Tujuan lainnya <em>*</em></span>
+          <textarea name="goals_notes" id="goalsNotes" placeholder="Ceritakan target atau tujuan lainmu">{{ old('goals_notes') }}</textarea>
         </label>
 
         <div class="wiz-field" style="margin-bottom:24px;">
           <span>Preferensi waktu latihan <em>*</em></span>
-          <div class="wiz-choices">
+          <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
               <input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', old('preferred_times', [])))>
               <span>Pagi</span>
@@ -492,11 +574,21 @@
         <div class="wiz-grid" style="margin-top:22px;">
           <label class="wiz-field">
             <span>Password <em>*</em></span>
-            <input type="password" name="password" required autocomplete="new-password" minlength="8">
+            <span class="pw-wrap">
+              <input type="password" name="password" id="pw1" required autocomplete="new-password" minlength="8">
+              <button type="button" class="pw-toggle" data-target="pw1" aria-label="Tampilkan password">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </span>
           </label>
           <label class="wiz-field">
             <span>Ulangi password <em>*</em></span>
-            <input type="password" name="password_confirmation" required autocomplete="new-password" minlength="8">
+            <span class="pw-wrap">
+              <input type="password" name="password_confirmation" id="pw2" required autocomplete="new-password" minlength="8">
+              <button type="button" class="pw-toggle" data-target="pw2" aria-label="Tampilkan password">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </span>
           </label>
         </div>
 
@@ -620,12 +712,16 @@
       s.classList.toggle('is-done', n < current);
     });
 
+    // Kembali hanya muncul kalau bukan step 1
     prevBtn.hidden = current === 1;
-    nextBtn.hidden = current === total;
-    submitBtn.hidden = current !== total;
     prevBtn.style.display = current === 1 ? 'none' : '';
+
+    // Lanjut berubah jadi "Buat akun" di step terakhir
+    nextBtn.hidden = current === total;
     nextBtn.style.display = current === total ? 'none' : '';
+    submitBtn.hidden = current !== total;
     submitBtn.style.display = current === total ? '' : 'none';
+
     footInfo.textContent = 'Langkah ' + current + ' dari ' + total;
 
     if (current === total) buildSummary();
@@ -672,6 +768,42 @@
     var input = form.querySelector('input[name="interested_plan_code"][value="' + planParam + '"]');
     if (input) input.checked = true;
   }
+
+  /* ---------- conditional "Lainnya" fields ---------- */
+  function bindConditional(checkboxId, wrapId, fieldId) {
+    var cb = document.getElementById(checkboxId);
+    var wrap = document.getElementById(wrapId);
+    var field = document.getElementById(fieldId);
+    if (!cb || !wrap || !field) return;
+
+    function sync() {
+      var on = cb.checked;
+      wrap.classList.toggle('is-visible', on);
+      field.required = on;
+      if (!on) field.value = '';
+    }
+
+    cb.addEventListener('change', sync);
+    sync();
+  }
+
+  bindConditional('healthLainnya', 'healthNotesWrap', 'healthNotes');
+  bindConditional('goalsLainnya', 'goalsNotesWrap', 'goalsNotes');
+
+  /* ---------- password visibility toggle ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.pw-toggle'), function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+      btn.style.color = show ? 'var(--navy)' : '';
+    });
+  });
+
+  // pastikan tombol benar sejak awal
+  goTo(1);
 })();
 </script>
 @endpush

@@ -22,6 +22,20 @@ return [
         'callback_url' => env('TRIPAY_CALLBACK_URL'),
         'sandbox_url' => 'https://tripay.co.id/api-sandbox',
         'production_url' => 'https://tripay.co.id/api',
+
+        /*
+        | Siapa yang menanggung biaya admin Tripay: 'merchant' atau 'customer'.
+        | Kalau 'merchant', biaya admin dihitung dan ditambahkan ke nominal.
+        */
+        'fee_borne_by' => env('TRIPAY_FEE_BORNE_BY', 'merchant'),
+
+        'fees' => [
+            'va_flat' => (int) env('TRIPAY_FEE_VA', 4250),
+            'va_bca' => (int) env('TRIPAY_FEE_VA_BCA', 5500),
+            'ewallet_percent' => (float) env('TRIPAY_FEE_EWALLET_PERCENT', 3),
+            'qris_percent' => (float) env('TRIPAY_FEE_QRIS_PERCENT', 0.7),
+            'qris_flat' => (int) env('TRIPAY_FEE_QRIS_FLAT', 750),
+        ],
     ],
 
     /*

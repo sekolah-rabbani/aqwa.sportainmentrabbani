@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\MailService;
+use App\Services\TripayFeeService;
 use App\Services\TripayService;
 use App\Services\UniqueCodeService;
 use App\Services\VoucherService;
@@ -25,6 +26,7 @@ class CheckoutController extends Controller
 {
     public function __construct(
         private readonly TripayService $tripay,
+        private readonly TripayFeeService $fees,
         private readonly UniqueCodeService $uniqueCode,
         private readonly MailService $mail,
         private readonly VoucherService $vouchers,
@@ -37,12 +39,23 @@ class CheckoutController extends Controller
             ?? $plans->firstWhere('is_popular')
             ?? $plans->first();
 
+        $channels = $this->tripay->channels();
+
+        // kelompokkan channel per kategori
+        $grouped = ['va' => [], 'ewallet' => [], 'qris' => []];
+        foreach ($channels as $channel) {
+            $cat = $this->fees->categoryOf($channel);
+            $grouped[$cat][] = $channel;
+        }
+
         return view('checkout.index', [
             'plans' => $plans,
             'selected' => $selected,
-            'channels' => $this->tripay->channels(),
+            'channels' => $channels,
+            'groupedChannels' => $grouped,
             'tripayReady' => $this->tripay->isConfigured(),
             'manual' => config('aqwa.manual'),
+            'feeBorneByMerchant' => $this->fees->borneByMerchant(),
             'plansJson' => $plans->map(fn ($p) => [
                 'code' => $p->code,
                 'name' => $p->name,
@@ -92,9 +105,27 @@ class CheckoutController extends Controller
             'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', 'unique:aq_users,phone'],
             'gender' => ['nullable', 'required_if:create_account,1', 'in:ikhwan,akhwat'],
             'password' => ['nullable', 'required_if:create_account,1', 'string', 'min:8', 'confirmed'],
+
+            // profil (wajib untuk akun baru)
+            'weight_kg' => ['nullable', 'required_if:create_account,1', 'numeric', 'min:25', 'max:300'],
+            'height_cm' => ['nullable', 'required_if:create_account,1', 'numeric', 'min:100', 'max:250'],
+            'address' => ['nullable', 'required_if:create_account,1', 'string', 'max:500'],
+            'health_conditions' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
+            'health_conditions.*' => ['string', 'in:riwayat_cedera,penyakit_jantung,asma,tidak_ada,lainnya'],
+            'health_notes' => ['nullable', 'string', 'max:1000'],
+            'on_medication' => ['nullable', 'required_if:create_account,1', 'boolean'],
+            'activity_level' => ['nullable', 'required_if:create_account,1', 'in:pemula,menengah,lanjutan'],
+            'goals' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
+            'goals.*' => ['string', 'in:turunkan_berat,ambah_massa,kebugaran,lainnya'],
+            'goals_notes' => ['nullable', 'string', 'max:1000'],
+            'preferred_times' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
+            'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
+            'preferred_start_date' => ['nullable', 'required_if:create_account,1', 'date', 'after_or_equal:today'],
+            'terms_accepted' => ['nullable', 'required_if:create_account,1', 'accepted'],
         ], [
             'email.unique' => 'Email ini sudah terdaftar. Silakan masuk dulu.',
             'phone.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk dulu.',
+            'terms_accepted.accepted' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
         ]);
 
         $plan = Plan::where('code', $data['plan'])->firstOrFail();
@@ -113,6 +144,21 @@ class CheckoutController extends Controller
                 'phone' => $data['phone'],
                 'gender' => $data['gender'],
                 'password' => Hash::make($data['password']),
+                'weight_kg' => $data['weight_kg'] ?? null,
+                'height_cm' => $data['height_cm'] ?? null,
+                'address' => $data['address'] ?? null,
+                'health_conditions' => $data['health_conditions'] ?? null,
+                'health_notes' => $data['health_notes'] ?? null,
+                'on_medication' => isset($data['on_medication']) ? (bool) $data['on_medication'] : null,
+                'activity_level' => $data['activity_level'] ?? null,
+                'goals' => $data['goals'] ?? null,
+                'goals_notes' => $data['goals_notes'] ?? null,
+                'preferred_times' => $data['preferred_times'] ?? null,
+                'preferred_start_date' => $data['preferred_start_date'] ?? null,
+                'terms_accepted' => true,
+                'terms_accepted_at' => now(),
+                'terms_version' => 'v1.0',
+                'profile_completed_at' => now(),
             ]);
 
             Auth::login($user);
@@ -166,10 +212,21 @@ class CheckoutController extends Controller
             }
 
             if (! $isManual && $this->tripay->isConfigured() && ! empty($data['method'])) {
+                $channel = collect($this->tripay->channels())->firstWhere('code', $data['method']);
+                $category = $channel ? $this->fees->categoryOf($channel) : 'va';
+                $adminFee = $this->fees->borneByMerchant()
+                    ? $this->fees->feeFor($category, $afterDiscount, $data['method'])
+                    : 0;
+
+                $order->update([
+                    'fee' => $adminFee,
+                    'total' => $afterDiscount + $adminFee,
+                ]);
+
                 $result = $this->tripay->createTransaction([
                     'method' => $data['method'],
                     'merchant_ref' => $order->reference,
-                    'amount' => $order->total,
+                    'amount' => $afterDiscount,
                     'customer_name' => $user->name,
                     'customer_email' => $user->email,
                     'customer_phone' => $user->phone ?? '08000000000',
@@ -189,7 +246,7 @@ class CheckoutController extends Controller
                     $order->update([
                         'tripay_reference' => $result['data']['reference'] ?? null,
                         'checkout_url' => $result['data']['checkout_url'] ?? null,
-                        'fee' => $result['data']['fee_customer'] ?? 0,
+                        'fee' => $result['data']['fee_customer'] ?? $adminFee,
                         'total' => $result['data']['total_amount'] ?? $order->total,
                     ]);
                 }

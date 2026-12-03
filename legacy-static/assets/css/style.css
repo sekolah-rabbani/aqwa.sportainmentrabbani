@@ -215,6 +215,7 @@ main > * + * { margin-top: var(--section); }
 .hero-copy {
   position: absolute; inset: 0; z-index: 2;
   padding: var(--pad);
+  padding-top: 120px; padding-bottom: 20px;
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
 }
 

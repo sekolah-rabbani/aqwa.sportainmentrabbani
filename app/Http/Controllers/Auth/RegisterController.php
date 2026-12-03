@@ -48,14 +48,14 @@ class RegisterController extends Controller
             // Kesehatan
             'health_conditions' => ['required', 'array', 'min:1'],
             'health_conditions.*' => ['string', 'in:riwayat_cedera,penyakit_jantung,asma,tidak_ada,lainnya'],
-            'health_notes' => ['nullable', 'string', 'max:1000'],
+            'health_notes' => ['nullable', 'required_if:health_conditions.*,lainnya', 'string', 'max:1000'],
             'on_medication' => ['required', 'boolean'],
             'activity_level' => ['required', 'in:pemula,menengah,lanjutan'],
 
             // Tujuan
             'goals' => ['required', 'array', 'min:1'],
             'goals.*' => ['string', 'in:turunkan_berat,ambah_massa,kebugaran,lainnya'],
-            'goals_notes' => ['nullable', 'string', 'max:1000'],
+            'goals_notes' => ['nullable', 'required_if:goals.*,lainnya', 'string', 'max:1000'],
             'preferred_times' => ['required', 'array', 'min:1'],
             'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
 
@@ -69,7 +69,9 @@ class RegisterController extends Controller
         ], [
             'terms_accepted.accepted' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
             'health_conditions.required' => 'Pilih minimal satu kondisi kesehatan.',
+            'health_notes.required_if' => 'Jelaskan kondisi kesehatan lainnya karena kamu memilih "Lainnya".',
             'goals.required' => 'Pilih minimal satu tujuan latihan.',
+            'goals_notes.required_if' => 'Jelaskan tujuan lainnya karena kamu memilih "Lainnya".',
             'preferred_times.required' => 'Pilih minimal satu preferensi waktu latihan.',
         ]);
 
