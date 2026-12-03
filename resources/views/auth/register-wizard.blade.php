@@ -274,7 +274,14 @@
       <div class="wiz-error" id="wizError"></div>
 
       @if ($errors->any())
-        <div class="wiz-error is-visible">{{ $errors->first() }}</div>
+        <div class="wiz-error is-visible">
+          <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>
+          <ul style="margin:0;padding-left:18px;">
+            @foreach ($errors->all() as $error)
+              <li>{{ $error }}</li>
+            @endforeach
+          </ul>
+        </div>
       @endif
 
       {{-- STEP 1: DATA DIRI --}}
@@ -373,23 +380,23 @@
           <span>Kondisi kesehatan khusus <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', (array) old('health_conditions', [])))>
               <span>Tidak ada</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="riwayat_cedera" @checked(in_array('riwayat_cedera', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="riwayat_cedera" @checked(in_array('riwayat_cedera', (array) old('health_conditions', [])))>
               <span>Riwayat cedera</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="penyakit_jantung" @checked(in_array('penyakit_jantung', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="penyakit_jantung" @checked(in_array('penyakit_jantung', (array) old('health_conditions', [])))>
               <span>Penyakit jantung</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="asma" @checked(in_array('asma', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="asma" @checked(in_array('asma', (array) old('health_conditions', [])))>
               <span>Asma</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="lainnya" id="healthLainnya" @checked(in_array('lainnya', old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="lainnya" id="healthLainnya" @checked(in_array('lainnya', (array) old('health_conditions', [])))>
               <span>Lainnya</span>
             </label>
           </div>
@@ -443,19 +450,19 @@
           <span>Tujuan utama bergabung <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', (array) old('goals', [])))>
               <span>Menurunkan berat badan</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="ambah_massa" @checked(in_array('ambah_massa', old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="ambah_massa" @checked(in_array('ambah_massa', (array) old('goals', [])))>
               <span>Menambah massa otot</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="kebugaran" @checked(in_array('kebugaran', old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="kebugaran" @checked(in_array('kebugaran', (array) old('goals', [])))>
               <span>Meningkatkan kebugaran</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="lainnya" id="goalsLainnya" @checked(in_array('lainnya', old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="lainnya" id="goalsLainnya" @checked(in_array('lainnya', (array) old('goals', [])))>
               <span>Lainnya</span>
             </label>
           </div>
@@ -471,19 +478,19 @@
           <span>Preferensi waktu latihan <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', old('preferred_times', [])))>
+              <input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', (array) old('preferred_times', [])))>
               <span>Pagi</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="preferred_times[]" value="siang" @checked(in_array('siang', old('preferred_times', [])))>
+              <input type="checkbox" name="preferred_times[]" value="siang" @checked(in_array('siang', (array) old('preferred_times', [])))>
               <span>Siang</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="preferred_times[]" value="sore" @checked(in_array('sore', old('preferred_times', [])))>
+              <input type="checkbox" name="preferred_times[]" value="sore" @checked(in_array('sore', (array) old('preferred_times', [])))>
               <span>Sore</span>
             </label>
             <label class="wiz-choice">
-              <input type="checkbox" name="preferred_times[]" value="malam" @checked(in_array('malam', old('preferred_times', [])))>
+              <input type="checkbox" name="preferred_times[]" value="malam" @checked(in_array('malam', (array) old('preferred_times', [])))>
               <span>Malam</span>
             </label>
           </div>

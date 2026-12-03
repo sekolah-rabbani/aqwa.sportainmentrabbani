@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\PaymentSuccessMail;
 use App\Models\Membership;
 use App\Models\Order;
 use App\Models\Plan;
@@ -93,6 +92,14 @@ class CheckoutController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Normalisasi: kalau hanya 1 pilihan, form mengirim string bukan array
+        foreach (['health_conditions', 'goals', 'preferred_times'] as $key) {
+            $value = $request->input($key);
+            if (is_string($value)) {
+                $request->merge([$key => [$value]]);
+            }
+        }
+
         $data = $request->validate([
             'plan' => ['required', 'exists:aq_plans,code'],
             'payment_type' => ['required', 'in:tripay,manual'],
@@ -121,15 +128,16 @@ class CheckoutController extends Controller
             'preferred_times' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
             'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
             'preferred_start_date' => ['nullable', 'required_if:create_account,1', 'date', 'after_or_equal:today'],
-            'terms_accepted' => ['nullable', 'required_if:create_account,1', 'accepted'],
+            'terms_accepted' => ['nullable', 'accepted_if:create_account,1'],
         ], [
             'email.unique' => 'Email ini sudah terdaftar. Silakan masuk dulu.',
             'phone.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk dulu.',
-            'terms_accepted.accepted' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
+            'terms_accepted.accepted_if' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
         ]);
 
         $plan = Plan::where('code', $data['plan'])->firstOrFail();
         $user = $request->user();
+        $isNewAccount = ! $user && $request->boolean('create_account');
 
         if (! $user) {
             if (! $request->boolean('create_account')) {
@@ -211,7 +219,19 @@ class CheckoutController extends Controller
                 $this->vouchers->consume($voucher);
             }
 
-            if (! $isManual && $this->tripay->isConfigured() && ! empty($data['method'])) {
+            if (! $isManual) {
+                if (! $this->tripay->isConfigured()) {
+                    throw ValidationException::withMessages([
+                        'payment_type' => 'Payment gateway belum aktif. Pilih Transfer Manual atau hubungi admin.',
+                    ]);
+                }
+
+                if (empty($data['method'])) {
+                    throw ValidationException::withMessages([
+                        'method' => 'Pilih channel pembayaran dulu (Virtual Account, E-Wallet, atau QRIS).',
+                    ]);
+                }
+
                 $channel = collect($this->tripay->channels())->firstWhere('code', $data['method']);
                 $category = $channel ? $this->fees->categoryOf($channel) : 'va';
                 $adminFee = $this->fees->borneByMerchant()
@@ -223,7 +243,12 @@ class CheckoutController extends Controller
                     'total' => $afterDiscount + $adminFee,
                 ]);
 
-                $result = $this->tripay->createTransaction([
+                $callbackUrl = config('aqwa.tripay.callback_url');
+                $isPublicCallback = $callbackUrl && ! str_contains($callbackUrl, 'localhost')
+                    && ! str_contains($callbackUrl, '127.0.0.1')
+                    && str_starts_with($callbackUrl, 'https://');
+
+                $payload = [
                     'method' => $data['method'],
                     'merchant_ref' => $order->reference,
                     'amount' => $afterDiscount,
@@ -236,28 +261,41 @@ class CheckoutController extends Controller
                         'price' => $afterDiscount,
                         'quantity' => 1,
                     ]],
-                    'callback_url' => config('aqwa.tripay.callback_url') ?: route('tripay.callback'),
                     'return_url' => route('dashboard'),
                     'expired_time' => now()->addDay()->timestamp,
                     'signature' => '',
-                ]);
+                ];
 
-                if ($result['success']) {
-                    $order->update([
-                        'tripay_reference' => $result['data']['reference'] ?? null,
-                        'checkout_url' => $result['data']['checkout_url'] ?? null,
-                        'fee' => $result['data']['fee_customer'] ?? $adminFee,
-                        'total' => $result['data']['total_amount'] ?? $order->total,
+                if ($isPublicCallback) {
+                    $payload['callback_url'] = $callbackUrl;
+                }
+
+                $result = $this->tripay->createTransaction($payload);
+
+                if (! $result['success']) {
+                    throw ValidationException::withMessages([
+                        'method' => 'Gagal membuat transaksi: '.($result['message'] ?? 'channel tidak tersedia').'. Pilih channel lain atau gunakan Transfer Manual.',
                     ]);
                 }
+
+                $order->update([
+                    'tripay_reference' => $result['data']['reference'] ?? null,
+                    'checkout_url' => $result['data']['checkout_url'] ?? null,
+                    'fee' => $result['data']['fee_customer'] ?? $adminFee,
+                    'total' => $result['data']['total_amount'] ?? $order->total,
+                ]);
             }
 
             return $order;
         });
 
         if ($order->checkout_url) {
+            $this->mail->send($user, new \App\Mail\OrderCreatedMail($order->load('user', 'plan')), 'order-created');
+
             return redirect()->away($order->checkout_url);
         }
+
+        $this->mail->send($user, new \App\Mail\OrderCreatedMail($order->load('user', 'plan')), 'order-created');
 
         return redirect()->route('checkout.show', $order->reference);
     }
@@ -330,11 +368,6 @@ class CheckoutController extends Controller
             'ends_at' => $endsAt,
             'status' => 'active',
         ]);
-
-        $order->load('user', 'plan');
-        if ($order->user) {
-            $this->mail->send($order->user, new PaymentSuccessMail($order), 'payment-success');
-        }
 
         return $membership;
     }

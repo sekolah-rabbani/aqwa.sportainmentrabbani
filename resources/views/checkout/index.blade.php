@@ -185,6 +185,18 @@
     background-repeat: no-repeat; background-position: center; background-size: 10px;
   }
 
+  /* single-choice (radio): round indicator */
+  .co-choices--single .co-choice span::before {
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px rgba(10,10,10,.25);
+  }
+  .co-choices--single .co-choice input:checked + span::before {
+    border-radius: 50%;
+    background: var(--yellow);
+    box-shadow: inset 0 0 0 1px var(--navy);
+    background-image: none;
+  }
+
   .co-pw { position: relative; }
   .co-pw input { padding-right: 44px !important; }
   .co-pw-toggle {
@@ -280,7 +292,14 @@
     <div class="alert alert-info">{{ session('status') }}</div>
   @endif
   @if ($errors->any())
-    <div class="alert alert-error">{{ $errors->first() }}</div>
+    <div class="alert alert-error">
+      <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>
+      <ul style="margin:0;padding-left:18px;">
+        @foreach ($errors->all() as $error)
+          <li>{{ $error }}</li>
+        @endforeach
+      </ul>
+    </div>
   @endif
 
   <form method="POST" action="{{ route('checkout.store') }}" class="co-grid" id="coForm" enctype="multipart/form-data">
@@ -415,11 +434,11 @@
               <div class="co-field span-2" style="margin-top:18px;">
                 <span>Kondisi kesehatan khusus <em>*</em></span>
                 <div class="co-choices">
-                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', old('health_conditions', [])))><span>Tidak ada</span></label>
-                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="riwayat_cedera" @checked(in_array('riwayat_cedera', old('health_conditions', [])))><span>Riwayat cedera</span></label>
-                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="penyakit_jantung" @checked(in_array('penyakit_jantung', old('health_conditions', [])))><span>Penyakit jantung</span></label>
-                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="asma" @checked(in_array('asma', old('health_conditions', [])))><span>Asma</span></label>
-                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="lainnya" id="coHealthLainnya" @checked(in_array('lainnya', old('health_conditions', [])))><span>Lainnya</span></label>
+                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', (array) old('health_conditions', [])))><span>Tidak ada</span></label>
+                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="riwayat_cedera" @checked(in_array('riwayat_cedera', (array) old('health_conditions', [])))><span>Riwayat cedera</span></label>
+                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="penyakit_jantung" @checked(in_array('penyakit_jantung', (array) old('health_conditions', [])))><span>Penyakit jantung</span></label>
+                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="asma" @checked(in_array('asma', (array) old('health_conditions', [])))><span>Asma</span></label>
+                  <label class="co-choice"><input type="checkbox" name="health_conditions[]" value="lainnya" id="coHealthLainnya" @checked(in_array('lainnya', (array) old('health_conditions', [])))><span>Lainnya</span></label>
                 </div>
               </div>
 
@@ -430,7 +449,7 @@
 
               <div class="co-field" style="margin-top:14px;">
                 <span>Sedang mengonsumsi obat-obatan? <em>*</em></span>
-                <div class="co-choices">
+                <div class="co-choices co-choices--single">
                   <label class="co-choice"><input type="radio" name="on_medication" value="1" @checked(old('on_medication') === '1')><span>Ya</span></label>
                   <label class="co-choice"><input type="radio" name="on_medication" value="0" @checked(old('on_medication') === '0')><span>Tidak</span></label>
                 </div>
@@ -438,7 +457,7 @@
 
               <div class="co-field" style="margin-top:14px;">
                 <span>Tingkat aktivitas saat ini <em>*</em></span>
-                <div class="co-choices">
+                <div class="co-choices co-choices--single">
                   <label class="co-choice"><input type="radio" name="activity_level" value="pemula" @checked(old('activity_level') === 'pemula')><span>Pemula</span></label>
                   <label class="co-choice"><input type="radio" name="activity_level" value="menengah" @checked(old('activity_level') === 'menengah')><span>Menengah</span></label>
                   <label class="co-choice"><input type="radio" name="activity_level" value="lanjutan" @checked(old('activity_level') === 'lanjutan')><span>Lanjutan</span></label>
@@ -449,10 +468,10 @@
               <div class="co-field" style="margin-top:18px;">
                 <span>Tujuan utama bergabung <em>*</em></span>
                 <div class="co-choices">
-                  <label class="co-choice"><input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', old('goals', [])))><span>Menurunkan berat badan</span></label>
-                  <label class="co-choice"><input type="checkbox" name="goals[]" value="ambah_massa" @checked(in_array('ambah_massa', old('goals', [])))><span>Menambah massa otot</span></label>
-                  <label class="co-choice"><input type="checkbox" name="goals[]" value="kebugaran" @checked(in_array('kebugaran', old('goals', [])))><span>Meningkatkan kebugaran</span></label>
-                  <label class="co-choice"><input type="checkbox" name="goals[]" value="lainnya" id="coGoalsLainnya" @checked(in_array('lainnya', old('goals', [])))><span>Lainnya</span></label>
+                  <label class="co-choice"><input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', (array) old('goals', [])))><span>Menurunkan berat badan</span></label>
+                  <label class="co-choice"><input type="checkbox" name="goals[]" value="ambah_massa" @checked(in_array('ambah_massa', (array) old('goals', [])))><span>Menambah massa otot</span></label>
+                  <label class="co-choice"><input type="checkbox" name="goals[]" value="kebugaran" @checked(in_array('kebugaran', (array) old('goals', [])))><span>Meningkatkan kebugaran</span></label>
+                  <label class="co-choice"><input type="checkbox" name="goals[]" value="lainnya" id="coGoalsLainnya" @checked(in_array('lainnya', (array) old('goals', [])))><span>Lainnya</span></label>
                 </div>
               </div>
 
@@ -464,10 +483,10 @@
               <div class="co-field" style="margin-top:14px;">
                 <span>Preferensi waktu latihan <em>*</em></span>
                 <div class="co-choices">
-                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', old('preferred_times', [])))><span>Pagi</span></label>
-                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="siang" @checked(in_array('siang', old('preferred_times', [])))><span>Siang</span></label>
-                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="sore" @checked(in_array('sore', old('preferred_times', [])))><span>Sore</span></label>
-                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="malam" @checked(in_array('malam', old('preferred_times', [])))><span>Malam</span></label>
+                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', (array) old('preferred_times', [])))><span>Pagi</span></label>
+                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="siang" @checked(in_array('siang', (array) old('preferred_times', [])))><span>Siang</span></label>
+                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="sore" @checked(in_array('sore', (array) old('preferred_times', [])))><span>Sore</span></label>
+                  <label class="co-choice"><input type="checkbox" name="preferred_times[]" value="malam" @checked(in_array('malam', (array) old('preferred_times', [])))><span>Malam</span></label>
                 </div>
               </div>
 

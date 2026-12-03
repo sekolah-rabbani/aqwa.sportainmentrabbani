@@ -30,6 +30,14 @@ class RegisterController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Normalisasi: kalau hanya 1 pilihan, form mengirim string bukan array
+        foreach (['health_conditions', 'goals', 'preferred_times'] as $key) {
+            $value = $request->input($key);
+            if (is_string($value)) {
+                $request->merge([$key => [$value]]);
+            }
+        }
+
         $data = $request->validate([
             // Data diri
             'name' => ['required', 'string', 'max:100'],
@@ -107,6 +115,12 @@ class RegisterController extends Controller
 
         $this->sendVerification($user);
         $this->mail->send($user, new WelcomeMail($user), 'welcome');
+
+        // Kalau user sudah memilih paket, langsung arahkan ke checkout
+        if (! empty($data['interested_plan_code'])) {
+            return redirect()->route('checkout.index', ['plan' => $data['interested_plan_code']])
+                ->with('status', 'Akun berhasil dibuat. Cek email untuk verifikasi, lalu selesaikan pembayaran.');
+        }
 
         return redirect()->route('dashboard')
             ->with('status', 'Akun berhasil dibuat. Cek email untuk verifikasi.');
