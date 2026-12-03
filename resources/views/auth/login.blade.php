@@ -4,6 +4,9 @@
 
 @section('content')
 <section class="auth-wrap">
+  <div class="auth-deco" aria-hidden="true">
+    <img src="{{ asset('assets/img/card/card-mockup-alpha.webp') }}" alt="" loading="lazy" decoding="async">
+  </div>
   <div class="auth-card">
     <p class="kicker">Member area</p>
     <h1 class="auth-title">Masuk ke akunmu</h1>

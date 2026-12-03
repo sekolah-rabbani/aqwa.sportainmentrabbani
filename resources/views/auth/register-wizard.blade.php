@@ -4,8 +4,23 @@
 
 @push('head')
 <style>
-  .wiz-wrap { padding: clamp(20px, 3vw, 40px) 0 clamp(40px, 6vw, 72px); }
-  .wiz-head { max-width: 720px; margin: 0 auto clamp(22px, 3vw, 32px); text-align: center; }
+  .wiz-wrap { position: relative; padding: clamp(20px, 3vw, 40px) 0 clamp(40px, 6vw, 72px); isolation: isolate; }
+  .wiz-deco {
+    position: absolute; inset: 0; z-index: -1;
+    overflow: hidden; pointer-events: none;
+    display: flex; align-items: flex-start; justify-content: center;
+  }
+  .wiz-deco img {
+    width: min(1240px, 138%); max-width: none;
+    opacity: .075; filter: saturate(.9);
+    transform: translateY(-6%) rotate(-2deg);
+  }
+  .wiz-deco::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 72% 58% at 50% 40%, rgba(245,245,247,0) 0%, var(--paper) 76%);
+  }
+  @media (max-width: 720px) { .wiz-deco img { width: 200%; opacity: .06; } }
+  .wiz-head { position: relative; max-width: 720px; margin: 0 auto clamp(22px, 3vw, 32px); text-align: center; }
   .wiz-head .section-heading { margin-bottom: 10px; }
   .wiz-head .section-sub { margin: 0 auto; }
 
@@ -240,6 +255,9 @@
 
 @section('content')
 <section class="wiz-wrap">
+  <div class="wiz-deco" aria-hidden="true">
+    <img src="{{ asset('assets/img/card/card-mockup-alpha.webp') }}" alt="" loading="lazy" decoding="async">
+  </div>
   <div class="wiz-head">
     <p class="kicker">Pendaftaran member</p>
     <h1 class="section-heading">Gabung AQWA Gym</h1>

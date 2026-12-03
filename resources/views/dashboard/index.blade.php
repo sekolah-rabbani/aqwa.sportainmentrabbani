@@ -38,25 +38,62 @@
 
   <div class="dash-grid">
     <article class="dash-card dash-card--member">
-      <p class="dash-label">Membership</p>
+      <div class="dash-member-top">
+        <p class="dash-label">Membership</p>
+        @if ($membership)
+          <p class="dash-big">{{ $membership->plan->name ?? 'Member' }}</p>
+          <p class="dash-meta">Aktif sampai {{ $membership->ends_at->translatedFormat('d F Y') }}</p>
+          <p class="dash-chip">{{ $membership->days_left }} hari lagi</p>
+        @else
+          <p class="dash-big">Belum aktif</p>
+          <p class="dash-meta">Akun sudah dibuat. Pilih paket untuk mulai latihan.</p>
+          <a class="btn btn-solid btn-sm" href="{{ route('checkout.index') }}">Pilih paket</a>
+        @endif
+      </div>
+
       @if ($membership)
-        <p class="dash-big">{{ $membership->plan->name ?? 'Member' }}</p>
-        <p class="dash-meta">Aktif sampai {{ $membership->ends_at->translatedFormat('d F Y') }}</p>
-        <p class="dash-chip">{{ $membership->days_left }} hari lagi</p>
-        <p class="dash-code">Kode member: <strong>{{ $membership->member_code }}</strong></p>
-      @else
-        <p class="dash-big">Belum aktif</p>
-        <p class="dash-meta">Akun sudah dibuat. Pilih paket untuk mulai latihan.</p>
-        <a class="btn btn-solid btn-sm" href="{{ route('checkout.index') }}">Pilih paket</a>
+        @php
+          $totalDays = max(1, (int) $membership->starts_at->diffInDays($membership->ends_at));
+          $usedDays = min($totalDays, max(0, (int) $membership->starts_at->diffInDays(now()->startOfDay())));
+          $usedPercent = (int) round($usedDays / $totalDays * 100);
+        @endphp
+        <div class="dash-progress">
+          <div class="dash-progress-head">
+            <span>Masa aktif terpakai</span>
+            <strong>{{ $usedPercent }}%</strong>
+          </div>
+          <div class="dash-progress-bar"><span style="width: {{ $usedPercent }}%"></span></div>
+          <div class="dash-progress-foot">
+            <span>{{ $membership->starts_at->translatedFormat('d M Y') }}</span>
+            <span>{{ $membership->ends_at->translatedFormat('d M Y') }}</span>
+          </div>
+        </div>
+
+        <div class="dash-member-list">
+          <div class="dash-member-row">
+            <span>Status</span>
+            <strong>{{ $membership->is_active ? 'Aktif' : 'Tidak aktif' }}</strong>
+          </div>
+          <div class="dash-member-row">
+            <span>Kode member</span>
+            <strong>{{ $membership->member_code }}</strong>
+          </div>
+          <div class="dash-member-row">
+            <span>Sisa hari</span>
+            <strong>{{ $membership->days_left }} hari</strong>
+          </div>
+        </div>
+
+        <div class="dash-member-foot">
+          <a class="btn btn-solid btn-sm" href="{{ route('checkout.index') }}">Perpanjang membership</a>
+        </div>
       @endif
     </article>
 
     @if ($membership)
-      <article class="dash-card dash-card--card" style="grid-column: 1 / -1;">
+      <article class="dash-card dash-card--card">
         <p class="dash-label">Kartu member</p>
-        <div style="max-width:640px;">
-          @include('components.member-card', ['membership' => $membership])
-        </div>
+        @include('components.member-card', ['membership' => $membership])
         <p class="dash-meta" style="margin-top:12px;">
           Tunjukkan QR ini saat check-in di gym.
         </p>
