@@ -31,6 +31,7 @@ Route::post('/verifikasi-email/kirim-ulang', [RegisterController::class, 'resend
 
 // Checkout
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::post('/checkout/cek-voucher', [CheckoutController::class, 'checkVoucher'])->name('checkout.voucher');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 Route::get('/checkout/{order:reference}', [CheckoutController::class, 'show'])->middleware('auth')->name('checkout.show');
 Route::post('/checkout/{order:reference}/sudah-bayar', [CheckoutController::class, 'claimPaid'])->middleware('auth')->name('checkout.claim');

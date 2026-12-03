@@ -125,6 +125,44 @@
   .co-sum-row { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; font-size: .9rem; }
   .co-sum-row dt { color: var(--mut); }
   .co-sum-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .co-sum-row--discount dd { color: #1c6b3a; }
+
+  /* voucher */
+  .co-voucher { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .co-voucher-label { font-size: .78rem; font-weight: 700; color: var(--body); margin-bottom: 8px; display: block; }
+  .co-voucher-row { display: flex; gap: 8px; }
+  .co-voucher-row input {
+    flex: 1; min-width: 0;
+    padding: 11px 13px; font: inherit; font-size: .88rem;
+    text-transform: uppercase; letter-spacing: .06em;
+    background: var(--paper); border: 1px solid rgba(10,10,10,.1); border-radius: 11px;
+  }
+  .co-voucher-row input:focus {
+    outline: none; background: #fff; border-color: var(--navy);
+    box-shadow: 0 0 0 3px rgba(17,16,48,.1);
+  }
+  .co-voucher-row button {
+    flex: 0 0 auto; padding: 0 16px; border-radius: 11px;
+    font-size: .82rem; font-weight: 700;
+    background: var(--navy); color: #fff;
+    transition: background-color .2s ease;
+  }
+  .co-voucher-row button:hover { background: #000; }
+  .co-voucher-row button:disabled { opacity: .55; cursor: default; }
+  .co-voucher-msg { margin-top: 8px; font-size: .78rem; line-height: 1.5; }
+  .co-voucher-msg.is-ok { color: #1c6b3a; }
+  .co-voucher-msg.is-error { color: #8a1c1c; }
+  .co-voucher-applied {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 8px; padding: 10px 12px; border-radius: 11px;
+    background: #e6f6ec; font-size: .82rem; color: #1c6b3a;
+  }
+  .co-voucher-applied strong { letter-spacing: .04em; }
+  .co-voucher-applied button {
+    font-size: .74rem; font-weight: 700; color: #8a1c1c;
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+
   .co-sum-total {
     display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
     margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line);
@@ -285,8 +323,25 @@
         <div class="co-sum-row"><dt>Paket</dt><dd id="sumPlan">—</dd></div>
         <div class="co-sum-row"><dt>Durasi</dt><dd id="sumDuration">—</dd></div>
         <div class="co-sum-row"><dt>Harga paket</dt><dd id="sumPrice">—</dd></div>
+        <div class="co-sum-row co-sum-row--discount" id="sumDiscountRow" style="display:none;">
+          <dt>Potongan voucher</dt><dd id="sumDiscount">—</dd>
+        </div>
         <div class="co-sum-row" id="sumCodeRow" style="display:none;"><dt>Kode unik</dt><dd id="sumCode">—</dd></div>
       </dl>
+
+      <div class="co-voucher">
+        <label class="co-voucher-label" for="voucherInput">Punya kode voucher?</label>
+        <div class="co-voucher-row">
+          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER"
+                 autocomplete="off" spellcheck="false" maxlength="40">
+          <button type="button" id="voucherApply">Pakai</button>
+        </div>
+        <p class="co-voucher-msg" id="voucherMsg" hidden></p>
+        <div class="co-voucher-applied" id="voucherApplied" hidden>
+          <span>Voucher <strong id="voucherAppliedCode"></strong> dipakai</span>
+          <button type="button" id="voucherRemove">Hapus</button>
+        </div>
+      </div>
 
       <div class="co-sum-total">
         <span>Total bayar</span>
@@ -318,6 +373,8 @@
   var sumPlan = document.getElementById('sumPlan');
   var sumDuration = document.getElementById('sumDuration');
   var sumPrice = document.getElementById('sumPrice');
+  var sumDiscountRow = document.getElementById('sumDiscountRow');
+  var sumDiscount = document.getElementById('sumDiscount');
   var sumCodeRow = document.getElementById('sumCodeRow');
   var sumCode = document.getElementById('sumCode');
   var sumTotal = document.getElementById('sumTotal');
@@ -325,6 +382,17 @@
   var tripayChannels = document.getElementById('tripayChannels');
   var createAccount = document.getElementById('createAccount');
   var accountFields = document.getElementById('accountFields');
+
+  var voucherInput = document.getElementById('voucherInput');
+  var voucherApply = document.getElementById('voucherApply');
+  var voucherMsg = document.getElementById('voucherMsg');
+  var voucherApplied = document.getElementById('voucherApplied');
+  var voucherAppliedCode = document.getElementById('voucherAppliedCode');
+  var voucherRemove = document.getElementById('voucherRemove');
+
+  var appliedVoucher = null; // { code, discount }
+  var csrf = document.querySelector('meta[name="csrf-token"]')?.content
+    || form.querySelector('input[name="_token"]')?.value;
 
   function rupiah(n) {
     return 'Rp' + n.toLocaleString('id-ID');
@@ -343,27 +411,117 @@
   function update() {
     var plan = currentPlan();
     var type = currentType();
+    var discount = appliedVoucher ? appliedVoucher.discount : 0;
+    var afterDiscount = Math.max(0, plan.price - discount);
 
     sumPlan.textContent = plan.name;
     sumDuration.textContent = plan.months + ' bulan';
     sumPrice.textContent = rupiah(plan.price);
 
+    if (discount > 0) {
+      sumDiscountRow.style.display = '';
+      sumDiscount.textContent = '− ' + rupiah(discount);
+    } else {
+      sumDiscountRow.style.display = 'none';
+    }
+
     if (type === 'manual') {
       sumCodeRow.style.display = '';
       sumCode.textContent = '3 digit (acak)';
-      sumTotal.textContent = rupiah(plan.price) + ' + kode';
+      sumTotal.textContent = rupiah(afterDiscount) + ' + kode';
       sumNote.textContent = 'Kode unik 3 digit ditambahkan ke total agar pembayaranmu mudah diverifikasi.';
       tripayChannels.style.display = 'none';
     } else {
       sumCodeRow.style.display = 'none';
-      sumTotal.textContent = rupiah(plan.price);
+      sumTotal.textContent = rupiah(afterDiscount);
       sumNote.textContent = 'Biaya layanan mengikuti channel yang kamu pilih di halaman Tripay.';
       tripayChannels.style.display = '';
     }
   }
 
+  function showVoucherMsg(text, ok) {
+    voucherMsg.textContent = text;
+    voucherMsg.hidden = false;
+    voucherMsg.className = 'co-voucher-msg ' + (ok ? 'is-ok' : 'is-error');
+  }
+
+  function clearVoucherMsg() {
+    voucherMsg.hidden = true;
+    voucherMsg.textContent = '';
+  }
+
+  function applyVoucher() {
+    var code = (voucherInput.value || '').trim();
+    if (!code) {
+      showVoucherMsg('Masukkan kode voucher dulu.', false);
+      return;
+    }
+
+    voucherApply.disabled = true;
+    voucherApply.textContent = '...';
+
+    fetch('{{ route('checkout.voucher') }}', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrf,
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ code: code, plan: currentPlan().code })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.data.ok) {
+          appliedVoucher = null;
+          voucherApplied.hidden = true;
+          showVoucherMsg(res.data.message || 'Voucher tidak bisa dipakai.', false);
+          update();
+          return;
+        }
+
+        appliedVoucher = { code: res.data.code, discount: res.data.discount };
+        voucherInput.value = res.data.code;
+        voucherAppliedCode.textContent = res.data.code;
+        voucherApplied.hidden = false;
+        showVoucherMsg('Voucher berhasil dipakai — hemat ' + res.data.discount_text + '.', true);
+        update();
+      })
+      .catch(function () {
+        showVoucherMsg('Gagal memeriksa voucher. Coba lagi.', false);
+      })
+      .finally(function () {
+        voucherApply.disabled = false;
+        voucherApply.textContent = 'Pakai';
+      });
+  }
+
+  function removeVoucher() {
+    appliedVoucher = null;
+    voucherInput.value = '';
+    voucherApplied.hidden = true;
+    clearVoucherMsg();
+    update();
+  }
+
+  if (voucherApply) voucherApply.addEventListener('click', applyVoucher);
+  if (voucherRemove) voucherRemove.addEventListener('click', removeVoucher);
+  if (voucherInput) {
+    voucherInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyVoucher(); }
+    });
+  }
+
   form.addEventListener('change', function (e) {
-    if (e.target.name === 'plan' || e.target.name === 'payment_type') update();
+    if (e.target.name === 'plan') {
+      // harga berubah -> voucher perlu dicek ulang
+      if (appliedVoucher) {
+        appliedVoucher = null;
+        voucherApplied.hidden = true;
+        clearVoucherMsg();
+      }
+      update();
+    }
+    if (e.target.name === 'payment_type') update();
     if (e.target === createAccount) {
       accountFields.style.display = createAccount.checked ? '' : 'none';
     }

@@ -15,8 +15,11 @@ class Order extends Model
         'reference',
         'user_id',
         'plan_id',
+        'voucher_id',
+        'voucher_code',
         'payment_type',
         'base_amount',
+        'discount',
         'unique_code',
         'amount',
         'fee',
@@ -46,6 +49,7 @@ class Order extends Model
             'meta' => 'array',
             'amount' => 'integer',
             'base_amount' => 'integer',
+            'discount' => 'integer',
             'unique_code' => 'integer',
             'fee' => 'integer',
             'total' => 'integer',
@@ -69,6 +73,11 @@ class Order extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    public function voucher(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class);
     }
 
     public function payments(): HasMany

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\MailService;
 use App\Services\TripayService;
 use App\Services\UniqueCodeService;
+use App\Services\VoucherService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class CheckoutController extends Controller
         private readonly TripayService $tripay,
         private readonly UniqueCodeService $uniqueCode,
         private readonly MailService $mail,
+        private readonly VoucherService $vouchers,
     ) {}
 
     public function index(Request $request): View
@@ -50,12 +52,39 @@ class CheckoutController extends Controller
         ]);
     }
 
+    /**
+     * Cek voucher via AJAX (dipakai halaman checkout).
+     */
+    public function checkVoucher(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40'],
+            'plan' => ['required', 'exists:aq_plans,code'],
+        ]);
+
+        $plan = Plan::where('code', $data['plan'])->firstOrFail();
+        $result = $this->vouchers->validate($data['code'], $plan->price, $request->user());
+
+        if (! $result['ok']) {
+            return response()->json(['ok' => false, 'message' => $result['message']], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'code' => $result['voucher']->code,
+            'label' => $result['voucher']->label,
+            'discount' => $result['discount'],
+            'discount_text' => 'Rp'.number_format($result['discount'], 0, ',', '.'),
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'plan' => ['required', 'exists:aq_plans,code'],
             'payment_type' => ['required', 'in:tripay,manual'],
             'method' => ['nullable', 'string', 'max:40'],
+            'voucher_code' => ['nullable', 'string', 'max:40'],
 
             'create_account' => ['nullable', 'boolean'],
             'name' => ['nullable', 'required_if:create_account,1', 'string', 'max:100'],
@@ -90,27 +119,51 @@ class CheckoutController extends Controller
             $request->session()->regenerate();
         }
 
-        $order = DB::transaction(function () use ($user, $plan, $data) {
+        // validasi voucher sebelum transaksi
+        $voucher = null;
+        $discount = 0;
+
+        if (! empty($data['voucher_code'])) {
+            $check = $this->vouchers->validate($data['voucher_code'], $plan->price, $user);
+
+            if (! $check['ok']) {
+                throw ValidationException::withMessages(['voucher_code' => $check['message']]);
+            }
+
+            $voucher = $check['voucher'];
+            $discount = $check['discount'];
+        }
+
+        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount) {
             $isManual = $data['payment_type'] === 'manual';
 
+            // voucher dipotong dulu, baru kode unik ditambahkan
+            $afterDiscount = max(0, $plan->price - $discount);
             $code = $isManual ? $this->uniqueCode->generate() : null;
             $total = $isManual
-                ? $this->uniqueCode->totalWithCode($plan->price, $code)
-                : $plan->price;
+                ? $this->uniqueCode->totalWithCode($afterDiscount, $code)
+                : $afterDiscount;
 
             $order = Order::create([
                 'user_id' => $user->id,
                 'plan_id' => $plan->id,
+                'voucher_id' => $voucher?->id,
+                'voucher_code' => $voucher?->code,
                 'payment_type' => $data['payment_type'],
                 'base_amount' => $plan->price,
+                'discount' => $discount,
                 'unique_code' => $code,
-                'amount' => $plan->price,
+                'amount' => $afterDiscount,
                 'fee' => 0,
                 'total' => $total,
                 'status' => 'unpaid',
                 'payment_method' => $data['method'] ?? null,
                 'expires_at' => now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
             ]);
+
+            if ($voucher) {
+                $this->vouchers->consume($voucher);
+            }
 
             if (! $isManual && $this->tripay->isConfigured() && ! empty($data['method'])) {
                 $result = $this->tripay->createTransaction([
@@ -123,7 +176,7 @@ class CheckoutController extends Controller
                     'order_items' => [[
                         'sku' => $plan->code,
                         'name' => 'Membership '.$plan->name,
-                        'price' => $plan->price,
+                        'price' => $afterDiscount,
                         'quantity' => 1,
                     ]],
                     'callback_url' => config('aqwa.tripay.callback_url') ?: route('tripay.callback'),

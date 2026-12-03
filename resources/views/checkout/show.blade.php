@@ -217,6 +217,9 @@
           <div><dt>Paket</dt><dd>{{ $order->plan->name }}</dd></div>
           <div><dt>Durasi</dt><dd>{{ $order->plan->duration_months }} bulan</dd></div>
           <div><dt>Harga paket</dt><dd>Rp{{ number_format($order->base_amount ?? $order->amount, 0, ',', '.') }}</dd></div>
+          @if ($order->discount > 0)
+            <div style="color:#1c6b3a;"><dt>Voucher {{ $order->voucher_code }}</dt><dd>− Rp{{ number_format($order->discount, 0, ',', '.') }}</dd></div>
+          @endif
           @if ($order->unique_code)
             <div><dt>Kode unik</dt><dd>{{ str_pad((string) $order->unique_code, 3, '0', STR_PAD_LEFT) }}</dd></div>
           @endif
