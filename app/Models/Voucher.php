@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Voucher extends Model
 {
-    protected $table = 'aq_vouchers';
+    protected $table = 'aq_mst_vouchers';
 
     protected $fillable = [
         'code',
