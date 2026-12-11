@@ -4,6 +4,22 @@ return [
     'name' => 'AQWA Gym & Fitness Center',
 
     /*
+    | URL publik project ini. Dipakai sebagai fallback saat mengambil gambar
+    | (tanda tangan / foto member) yang file fisiknya tidak ada di folder ini.
+    */
+    'public_url' => env('AQWA_PUBLIC_URL', 'https://aqwa.sportainmentrabbani.id'),
+
+    /*
+    | Path folder project lain yang berbagi database (opsional).
+    | Di lokal biasanya cukup ../aqwa-stagging dan ../sportainment-stagging,
+    | tapi di server nama foldernya bisa berbeda. Isi lewat .env kalau beda.
+    */
+    'sibling_paths' => array_values(array_filter([
+        env('AQWA_SIBLING_PATH'),
+        env('SPORTAINMENT_SIBLING_PATH'),
+    ])),
+
+    /*
     | Kode QR statis yang ditempel di pintu masuk gym. User memindai QR ini
     | dari halaman presensi untuk check-in / check-out. Ganti nilainya di
     | .env kalau QR lama dicetak ulang.
