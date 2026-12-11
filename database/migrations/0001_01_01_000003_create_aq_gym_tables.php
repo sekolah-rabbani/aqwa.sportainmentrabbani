@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('aq_plans', function (Blueprint $table) {
+        Schema::create('aq_mst_plans', function (Blueprint $table) {
             $table->id();
             $table->string('code', 40)->unique();
             $table->string('name');
@@ -26,7 +26,7 @@ return new class extends Migration
         Schema::create('aq_memberships', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained('aq_users')->cascadeOnDelete();
-            $table->foreignId('plan_id')->nullable()->constrained('aq_plans')->nullOnDelete();
+            $table->foreignId('plan_id')->nullable()->constrained('aq_mst_plans')->nullOnDelete();
             $table->string('member_code', 30)->unique();
             $table->date('starts_at');
             $table->date('ends_at');
@@ -40,7 +40,7 @@ return new class extends Migration
             $table->id();
             $table->string('reference', 40)->unique();
             $table->foreignId('user_id')->constrained('aq_users')->cascadeOnDelete();
-            $table->foreignId('plan_id')->constrained('aq_plans');
+            $table->foreignId('plan_id')->constrained('aq_mst_plans');
             $table->unsignedInteger('amount');
             $table->unsignedInteger('fee')->default(0);
             $table->unsignedInteger('total')->default(0);
@@ -105,6 +105,6 @@ return new class extends Migration
         Schema::dropIfExists('aq_payments');
         Schema::dropIfExists('aq_orders');
         Schema::dropIfExists('aq_memberships');
-        Schema::dropIfExists('aq_plans');
+        Schema::dropIfExists('aq_mst_plans');
     }
 };

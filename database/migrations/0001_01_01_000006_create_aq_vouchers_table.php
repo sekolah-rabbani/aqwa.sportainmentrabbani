@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('aq_vouchers', function (Blueprint $table) {
+        Schema::create('aq_mst_vouchers', function (Blueprint $table) {
             $table->id();
             $table->string('code', 40)->unique();
             $table->string('name')->nullable();
@@ -29,7 +29,7 @@ return new class extends Migration
 
         Schema::table('aq_orders', function (Blueprint $table) {
             $table->foreignId('voucher_id')->nullable()->after('plan_id')
-                ->constrained('aq_vouchers')->nullOnDelete();
+                ->constrained('aq_mst_vouchers')->nullOnDelete();
             $table->string('voucher_code', 40)->nullable()->after('voucher_id');
             $table->unsignedInteger('discount')->default(0)->after('base_amount');
         });
@@ -42,6 +42,6 @@ return new class extends Migration
             $table->dropColumn(['voucher_id', 'voucher_code', 'discount']);
         });
 
-        Schema::dropIfExists('aq_vouchers');
+        Schema::dropIfExists('aq_mst_vouchers');
     }
 };
