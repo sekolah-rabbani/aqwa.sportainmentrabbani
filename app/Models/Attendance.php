@@ -12,10 +12,14 @@ class Attendance extends Model
     protected $fillable = [
         'user_id',
         'membership_id',
+        'order_id',
         'date',
         'checked_in_at',
         'checked_out_at',
         'note',
+        'source',
+        'checked_in_by',
+        'checked_out_by',
     ];
 
     protected function casts(): array
@@ -35,5 +39,26 @@ class Attendance extends Model
     public function membership(): BelongsTo
     {
         return $this->belongsTo(Membership::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function getDurationAttribute(): ?string
+    {
+        if (! $this->checked_in_at || ! $this->checked_out_at) {
+            return null;
+        }
+
+        $minutes = (int) $this->checked_in_at->diffInMinutes($this->checked_out_at);
+
+        return intdiv($minutes, 60).'j '.($minutes % 60).'m';
+    }
+
+    public function getIsOpenAttribute(): bool
+    {
+        return $this->checked_in_at !== null && $this->checked_out_at === null;
     }
 }

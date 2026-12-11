@@ -3,6 +3,13 @@
 return [
     'name' => 'AQWA Gym & Fitness Center',
 
+    /*
+    | Kode QR statis yang ditempel di pintu masuk gym. User memindai QR ini
+    | dari halaman presensi untuk check-in / check-out. Ganti nilainya di
+    | .env kalau QR lama dicetak ulang.
+    */
+    'gym_qr_code' => env('AQWA_GYM_QR_CODE', 'AQWA-GYM-GATE'),
+
     'whatsapp' => env('AQWA_WHATSAPP', '6285175375475'),
     'whatsapp_display' => '0851-7537-5475',
     'instagram' => env('AQWA_INSTAGRAM', 'https://www.instagram.com/aqwagymuber/'),
@@ -53,5 +60,17 @@ return [
         'unique_code_min' => 1,
         'unique_code_max' => 999,
         'expires_hours' => env('MANUAL_EXPIRES_HOURS', 24),
+    ],
+
+    /*
+    | QRIS statis (manual): customer scan lalu konfirmasi sendiri.
+    | Taruh gambar QR merchant di public/assets/img/qris-statis.png
+    | lalu isi QRIS_STATIC_IMAGE=assets/img/qris-statis.png
+    */
+    'qris_static' => [
+        'enabled' => env('QRIS_STATIC_ENABLED', true),
+        'image' => env('QRIS_STATIC_IMAGE', 'assets/img/qris-statis.png'),
+        'merchant_name' => env('QRIS_STATIC_MERCHANT', 'AQWA GYM & FITNESS CENTER'),
+        'note' => env('QRIS_STATIC_NOTE', 'Scan dengan aplikasi bank atau e-wallet apa pun yang mendukung QRIS.'),
     ],
 ];
