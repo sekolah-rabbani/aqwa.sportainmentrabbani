@@ -166,55 +166,136 @@
     revealEls.forEach(function (el) { el.classList.add('is-in'); });
   }
 
-  /* ---------- count-up stat numbers ---------- */
-  var counters = Array.prototype.slice.call(document.querySelectorAll('[data-count]'));
-  if ('IntersectionObserver' in window && counters.length && !reduceMotion) {
-    var countObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        var el = entry.target;
-        var target = parseInt(el.getAttribute('data-count'), 10);
-        var suffix = el.getAttribute('data-suffix') || '';
-        var start = null;
-        var duration = 1100;
+  /* ---------- jam operasional: status buka/tutup ---------- */
+  var hoursStatus = document.getElementById('hoursStatus');
+  var hoursStatusText = document.getElementById('hoursStatusText');
+  if (hoursStatus && hoursStatusText) {
+    var now = new Date();
+    var day = now.getDay(); // 0 = Minggu
+    var minutes = now.getHours() * 60 + now.getMinutes();
 
-        function step(ts) {
-          if (start === null) start = ts;
-          var progress = Math.min((ts - start) / duration, 1);
-          var eased = 1 - Math.pow(1 - progress, 3);
-          el.textContent = Math.round(target * eased) + suffix;
-          if (progress < 1) requestAnimationFrame(step);
-        }
+    // jadwal dari database (di-inject oleh partial hours)
+    var schedule = Array.isArray(window.__operatingHours) ? window.__operatingHours : [];
 
-        requestAnimationFrame(step);
-        countObserver.unobserve(el);
+    function toMinutes(t) {
+      var parts = String(t || '00:00').split(':');
+      return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    }
+
+    // cari baris yang berlaku hari ini
+    var today = null;
+    for (var i = 0; i < schedule.length; i++) {
+      var row = schedule[i];
+      var days = Array.isArray(row.days) ? row.days.map(Number) : [];
+      if (!days.length || days.indexOf(day) !== -1) { today = row; break; }
+    }
+
+    var isOpen = false;
+    var label = 'Buka setiap hari';
+
+    if (today) {
+      var openAt = toMinutes(today.open);
+      var closeAt = toMinutes(today.close);
+      isOpen = minutes >= openAt && minutes < closeAt;
+
+      if (isOpen) {
+        label = 'Sedang buka sekarang';
+      } else if (minutes < openAt) {
+        label = 'Sedang tutup — buka hari ini ' + String(today.open).replace(':', '.');
+      } else {
+        label = 'Sedang tutup — buka besok ' + String(today.open).replace(':', '.');
+      }
+    }
+
+    hoursStatus.classList.toggle('is-closed', !isOpen);
+    hoursStatusText.textContent = label;
+  }
+
+  /* ---------- fasilitas: slider ---------- */
+  var facTrack = document.getElementById('facTrack');
+  var facDots = document.getElementById('facDots');
+  var facPrev = document.getElementById('facPrev');
+  var facNext = document.getElementById('facNext');
+
+  if (facTrack && facDots) {
+    var facSlides = Array.prototype.slice.call(facTrack.querySelectorAll('.fac-slide'));
+    var facIndex = 0;
+
+    function facPerView() {
+      if (window.matchMedia('(max-width: 767px)').matches) return 1;
+      if (window.matchMedia('(max-width: 1024px)').matches) return 2;
+      return 3;
+    }
+
+    function facMaxIndex() {
+      return Math.max(0, facSlides.length - facPerView());
+    }
+
+    // build dots
+    facSlides.forEach(function (slide, i) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'fac-dot' + (i === 0 ? ' is-active' : '');
+      dot.setAttribute('role', 'tab');
+      dot.setAttribute('aria-label', 'Foto ' + (i + 1));
+      dot.addEventListener('click', function () { facGo(i); });
+      facDots.appendChild(dot);
+    });
+    var facDotEls = Array.prototype.slice.call(facDots.querySelectorAll('.fac-dot'));
+
+    function facGo(index) {
+      var max = facMaxIndex();
+      facIndex = Math.min(Math.max(index, 0), max);
+
+      var slide = facSlides[0];
+      if (!slide) return;
+      var gap = parseFloat(window.getComputedStyle(facTrack).columnGap || 14) || 14;
+      var step = slide.getBoundingClientRect().width + gap;
+
+      facTrack.style.transform = 'translate3d(' + (-facIndex * step) + 'px, 0, 0)';
+
+      facDotEls.forEach(function (dot, i) {
+        var on = i === facIndex;
+        dot.classList.toggle('is-active', on);
+        dot.setAttribute('aria-selected', String(on));
       });
-    }, { threshold: 0.6 });
-    counters.forEach(function (el) { countObserver.observe(el); });
-  }
 
-  /* ---------- fasilitas: accordion + slideshow ---------- */
-  var accItems = Array.prototype.slice.call(document.querySelectorAll('.acc-item'));
-  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+      if (facPrev) facPrev.disabled = facIndex <= 0;
+      if (facNext) facNext.disabled = facIndex >= max;
+    }
 
-  function activateAcc(item, index) {
-    accItems.forEach(function (el) {
-      var on = el === item;
-      el.classList.toggle('active', on);
-      el.setAttribute('aria-selected', String(on));
+    if (facPrev) facPrev.addEventListener('click', function () { facGo(facIndex - 1); });
+    if (facNext) facNext.addEventListener('click', function () { facGo(facIndex + 1); });
+
+    // swipe on touch devices
+    var touchStartX = null;
+    facTrack.addEventListener('touchstart', function (e) {
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    facTrack.addEventListener('touchend', function (e) {
+      if (touchStartX === null) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 40) facGo(facIndex + (dx < 0 ? 1 : -1));
+      touchStartX = null;
+    }, { passive: true });
+
+    // keyboard: panah kiri/kanan saat fokus ada di dalam slider
+    var facSlider = document.getElementById('facSlider');
+    if (facSlider) {
+      facSlider.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight') { e.preventDefault(); facGo(facIndex + 1); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); facGo(facIndex - 1); }
+      });
+    }
+
+    var facResizeTimer = null;
+    window.addEventListener('resize', function () {
+      window.clearTimeout(facResizeTimer);
+      facResizeTimer = window.setTimeout(function () { facGo(facIndex); }, 120);
     });
-    slides.forEach(function (slide, i) {
-      slide.classList.toggle('active', i === index);
-    });
-  }
 
-  accItems.forEach(function (item) {
-    var index = parseInt(item.getAttribute('data-slide'), 10) || 0;
-    var activate = function () { activateAcc(item, index); };
-    item.addEventListener('click', activate);
-    item.addEventListener('mouseenter', activate);
-    item.addEventListener('focus', activate);
-  });
+    facGo(0);
+  }
 
   /* ---------- FAQ ---------- */
   var faqItems = Array.prototype.slice.call(document.querySelectorAll('.faq-item'));
@@ -235,40 +316,11 @@
     });
   });
 
-  /* ---------- testimonials dots (mobile) ---------- */
-  var testiGrid = document.getElementById('testiGrid');
-  var testiDots = document.getElementById('testiDots');
-  if (testiGrid && testiDots) {
-    var cards = Array.prototype.slice.call(testiGrid.querySelectorAll('.testi-card'));
-    var dots = Array.prototype.slice.call(testiDots.querySelectorAll('.testi-dot'));
-
-    dots.forEach(function (dot, i) {
-      dot.addEventListener('click', function () {
-        if (!cards[i]) return;
-        testiGrid.scrollTo({
-          left: cards[i].offsetLeft - testiGrid.offsetLeft,
-          behavior: reduceMotion ? 'auto' : 'smooth'
-        });
-      });
-    });
-
-    if ('IntersectionObserver' in window) {
-      var dotObserver = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          var idx = cards.indexOf(entry.target);
-          dots.forEach(function (d, i) { d.classList.toggle('active', i === idx); });
-        });
-      }, { root: testiGrid, threshold: 0.6 });
-      cards.forEach(function (c) { dotObserver.observe(c); });
-    }
-  }
-
   /* ---------- gallery lightbox ---------- */
   var lightbox = document.getElementById('lightbox');
   var lightboxImg = document.getElementById('lightboxImg');
   var lightboxClose = document.getElementById('lightboxClose');
-  var galleryItems = Array.prototype.slice.call(document.querySelectorAll('.gallery-item, .promo-zoom, .banner-zoom'));
+  var galleryItems = Array.prototype.slice.call(document.querySelectorAll('[data-full]'));
   var lastFocused = null;
 
   function openLightbox(src, alt, cap) {

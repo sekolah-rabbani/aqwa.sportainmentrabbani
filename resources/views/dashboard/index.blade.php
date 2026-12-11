@@ -53,7 +53,7 @@
 
       @if ($membership)
         @php
-          $totalDays = max(1, (int) $membership->starts_at->diffInDays($membership->ends_at));
+          $totalDays = $membership->total_days;
           $usedDays = min($totalDays, max(0, (int) $membership->starts_at->diffInDays(now()->startOfDay())));
           $usedPercent = (int) round($usedDays / $totalDays * 100);
         @endphp
@@ -103,10 +103,10 @@
     <article class="dash-card">
       <p class="dash-label">Jadwal kamu</p>
       @if ($user->gender === 'ikhwan')
-        <p class="dash-big">Ikhwan</p>
+        <p class="dash-big">Laki-laki</p>
         <p class="dash-meta">Tanggal ganjil &middot; {{ config('aqwa.open_time') }}–{{ config('aqwa.close_time') }}</p>
       @elseif ($user->gender === 'akhwat')
-        <p class="dash-big">Akhwat</p>
+        <p class="dash-big">Perempuan</p>
         <p class="dash-meta">Tanggal genap &middot; {{ config('aqwa.open_time') }}–{{ config('aqwa.close_time') }}</p>
       @else
         <p class="dash-big">Belum dipilih</p>
@@ -134,7 +134,12 @@
       <p class="dash-label">Pembayaran terakhir</p>
       @forelse ($orders as $order)
         <div class="dash-row">
-          <span>{{ $order->reference }}</span>
+          <span>
+            {{ $order->reference }}
+            @if ($order->plan?->is_visit)
+              <em style="font-style:normal;color:var(--mut);">· visit</em>
+            @endif
+          </span>
           <span class="dash-status dash-status--{{ $order->status }}">{{ strtoupper($order->status) }}</span>
         </div>
       @empty

@@ -4,14 +4,11 @@
 
 @section('content')
     @include('partials.hero')
-    @include('partials.stats')
-    @include('partials.schedule')
+    @include('partials.hours')
     @include('partials.facilities')
-    @include('partials.programs')
-    @include('partials.promo')
+    @include('partials.schedule')
     @include('partials.pricing')
-    @include('partials.gallery')
-    @include('partials.testimonials')
+    @include('partials.programs')
     @include('partials.faq')
     @include('partials.cta')
 @endsection

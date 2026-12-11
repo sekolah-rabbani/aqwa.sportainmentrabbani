@@ -1,48 +1,55 @@
-<section class="showcase reveal" id="fasilitas" aria-label="Fasilitas">
-    <div class="showcase-text">
-      <p class="kicker">Ujung Berung, Bandung</p>
-      <h2 class="section-heading">Ruang latihan yang bikin betah</h2>
+<section class="fac reveal" id="fasilitas" aria-label="Fasilitas">
+    <div class="fac-head">
+      <div>
+        <p class="kicker">Fasilitas</p>
+        <h2 class="section-heading">Ruang latihan yang bikin betah</h2>
+      </div>
+      <p class="section-sub">
+        Bukan cuma alat lengkap &mdash; suasananya juga dijaga. Geser fotonya untuk lihat
+        isi AQWA dari dalam.
+      </p>
+    </div>
 
-      <div class="acc-list" role="tablist" aria-label="Fasilitas AQWA">
-        <button type="button" class="acc-item active" role="tab" aria-selected="true" data-slide="0">
-          <span class="acc-title">Laki &amp; perempuan dipisah</span>
-          <span class="acc-body"><span>Jadwal Ikhwan dan Akhwat bergantian, jadi latihan tetap nyaman dan terjaga.</span></span>
-        </button>
-        <button type="button" class="acc-item" role="tab" aria-selected="false" data-slide="1">
-          <span class="acc-title">Full AC &amp; bersih</span>
-          <span class="acc-body"><span>Ruang latihan ber-AC penuh dengan kebersihan yang dijaga setiap hari.</span></span>
-        </button>
-        <button type="button" class="acc-item" role="tab" aria-selected="false" data-slide="2">
-          <span class="acc-title">Alat beban lengkap</span>
-          <span class="acc-body"><span>Mesin beban, free weight, dan area kardio untuk latihan dari pemula sampai lanjutan.</span></span>
-        </button>
-        <button type="button" class="acc-item" role="tab" aria-selected="false" data-slide="3">
-          <span class="acc-title">Akses coach langsung</span>
-          <span class="acc-body"><span>Coach siap membantu program, teknik, dan koreksi gerakan kamu tanpa harus bayar sesi tambahan.</span></span>
-        </button>
+    <div class="fac-slider" id="facSlider">
+      <div class="fac-viewport">
+        <div class="fac-track" id="facTrack">
+          @foreach ($facilities as $facility)
+            <figure class="fac-slide">
+              <button class="fac-zoom" type="button"
+                      data-full="{{ $facility->image_url }}"
+                      data-cap="{{ $facility->lightbox_caption }}"
+                      aria-label="Perbesar foto {{ $facility->label }}">
+                <img src="{{ $facility->image_url }}" alt="{{ $facility->image_alt ?: $facility->label }}" loading="lazy">
+                <span class="fac-zoom-icon" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+                </span>
+              </button>
+              <figcaption class="fac-cap">
+                <span class="fac-cap-tag">{{ $facility->label }}</span>
+                @if ($facility->caption)
+                  <span class="fac-cap-text">{{ $facility->caption }}</span>
+                @endif
+              </figcaption>
+            </figure>
+          @endforeach
+        </div>
       </div>
 
-      <ul class="facility-chips" aria-label="Fasilitas">
-        <li>Personal Trainer</li>
-        <li>VIP Membership</li>
-        <li>Full AC</li>
-        <li>Free Parking</li>
-        <li>Security</li>
-        <li>Water Dispenser</li>
-        <li>Mushola</li>
-        <li>Bathroom</li>
-        <li>Fitting Room</li>
-        <li>Cafetaria</li>
+      <button class="fac-arrow fac-prev" id="facPrev" type="button" aria-label="Foto sebelumnya">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button class="fac-arrow fac-next" id="facNext" type="button" aria-label="Foto berikutnya">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+
+      <div class="fac-dots" id="facDots" role="tablist" aria-label="Pilih foto fasilitas"></div>
+    </div>
+
+    @if ($facilityTags->count())
+      <ul class="fac-chips" aria-label="Daftar fasilitas">
+        @foreach ($facilityTags as $tag)
+          <li>{{ $tag->name }}</li>
+        @endforeach
       </ul>
-    </div>
-
-    <div class="showcase-image">
-      <div class="slideshow">
-        <img class="slide active" src="{{ asset('assets/img/space-1.webp') }}" alt="Area latihan AQWA dengan mesin beban" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-2.webp') }}" alt="Ruang latihan AQWA" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-3.webp') }}" alt="Mesin cable dan functional trainer AQWA" loading="lazy">
-        <img class="slide" src="{{ asset('assets/img/space-4.webp') }}" alt="Rak dumbbell AQWA" loading="lazy">
-      </div>
-      <p class="caption">Foto asli interior AQWA.</p>
-    </div>
+    @endif
   </section>

@@ -18,11 +18,11 @@
     <div class="footer-col">
       <h4>Navigasi</h4>
       <ul>
+        <li><a href="{{ url('/') }}#jam-operasional">Jam Buka</a></li>
         <li><a href="{{ url('/') }}#fasilitas">Fasilitas</a></li>
         <li><a href="{{ url('/') }}#jadwal">Jadwal</a></li>
-        <li><a href="{{ url('/') }}#program">Program</a></li>
         <li><a href="{{ url('/') }}#harga">Harga</a></li>
-        <li><a href="{{ url('/') }}#galeri">Galeri</a></li>
+        <li><a href="{{ url('/') }}#program">Program</a></li>
         <li><a href="{{ url('/') }}#faq">FAQ</a></li>
       </ul>
     </div>
@@ -33,14 +33,21 @@
         <li>Jl. AH. Nasution No. 285</li>
         <li>Pasanggrahan, Ujung Berung</li>
         <li>Kota Bandung, Jawa Barat 40614</li>
-        <li class="footer-hours">Buka setiap hari<br>{{ config('aqwa.open_time') }} &ndash; {{ config('aqwa.close_time') }}</li>
-        <li class="footer-hours">Ikhwan: tanggal ganjil<br>Akhwat: tanggal genap</li>
+        @php $footerHours = \App\Models\OperatingHour::active()->get(); @endphp
+        @if ($footerHours->count())
+          <li class="footer-hours">
+            @foreach ($footerHours as $row)
+              {{ $row->label }}: {!! $row->time_range_html !!}@if (! $loop->last)<br>@endif
+            @endforeach
+          </li>
+        @endif
+        <li class="footer-hours">Laki-laki: tanggal ganjil<br>Perempuan: tanggal genap</li>
       </ul>
     </div>
   </div>
 
   <div class="footer-bottom">
-    <p>&copy; {{ date('Y') }} AQWA Gym &amp; Fitness Center.</p>
-    <p class="footer-disclaimer">Foto interior berasal dari materi resmi AQWA; sebagian foto alat adalah <strong>gambar referensi</strong>.</p>
+    <p>&copy; {{ date('Y') }} AQWA Gym &amp; Fitness Center by <a href="https://sportainmentrabbani.id" target="_blank" rel="noopener noreferrer" style="color: darkmagenta;">Sportainment Rabbani</a></p>
+    <p class="footer-disclaimer">Foto interior berasal dari materi resmi AQWA</p>
   </div>
 </footer>

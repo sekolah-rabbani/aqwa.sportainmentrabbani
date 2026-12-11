@@ -5,11 +5,11 @@
     </a>
 
     <nav class="nav" id="nav" aria-label="Navigasi utama">
+      <a href="{{ url('/') }}#jam-operasional">Jam Buka</a>
       <a href="{{ url('/') }}#fasilitas">Fasilitas</a>
       <a href="{{ url('/') }}#jadwal">Jadwal</a>
-      <a href="{{ url('/') }}#program">Program</a>
       <a href="{{ url('/') }}#harga">Harga</a>
-      <a href="{{ url('/') }}#galeri">Galeri</a>
+      <a href="{{ url('/') }}#program">Program</a>
       <a href="{{ url('/') }}#faq">FAQ</a>
     </nav>
 
