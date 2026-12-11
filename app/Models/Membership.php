@@ -12,9 +12,11 @@ class Membership extends Model
     protected $fillable = [
         'user_id',
         'plan_id',
+        'order_id',
         'member_code',
         'starts_at',
         'ends_at',
+        'duration_days',
         'status',
     ];
 
@@ -23,7 +25,13 @@ class Membership extends Model
         return [
             'starts_at' => 'date',
             'ends_at' => 'date',
+            'duration_days' => 'integer',
         ];
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 
     public function user(): BelongsTo
@@ -44,5 +52,14 @@ class Membership extends Model
     public function getIsActiveAttribute(): bool
     {
         return $this->status === 'active' && $this->ends_at->isFuture();
+    }
+
+    /**
+     * Total hari masa aktif. 1 bulan = 30 hari.
+     */
+    public function getTotalDaysAttribute(): int
+    {
+        return $this->duration_days
+            ?? max(1, (int) $this->starts_at->diffInDays($this->ends_at));
     }
 }

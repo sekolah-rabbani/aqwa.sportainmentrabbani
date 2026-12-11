@@ -7,44 +7,51 @@ use App\Models\Order;
 class UniqueCodeService
 {
     /**
-     * Buat kode unik 3 digit (001-999) untuk pembayaran manual.
+     * Kode unik dipakai untuk membedakan transaksi pada hari yang sama.
      *
-     * Aturan:
-     * - Utamakan kode yang belum dipakai transaksi lain pada hari yang sama.
-     * - Kalau semua sudah terpakai hari ini, boleh pakai ulang kode yang
-     *   terakhir dipakai lebih dari 7 hari lalu.
-     * - Kalau masih tidak ada, ambil kode dengan pemakaian paling lama.
+     * Strategi (dari paling ringan ke paling berat):
+     *  1. 1 digit  (1-9)     -> dipakai kalau masih ada slot kosong hari ini
+     *  2. 2 digit  (10-99)   -> kalau 1 digit sudah habis
+     *  3. 3 digit  (100-199) -> batas maksimal, tidak pernah >= 200
+     *
+     * Kalau semua rentang sudah terpakai hari ini, pakai kode yang
+     * pemakaian terakhirnya paling lama (rotasi).
      */
     public function generate(): int
     {
         $today = now()->toDateString();
 
         $usedToday = Order::query()
-            ->where('payment_type', 'manual')
             ->whereNotNull('unique_code')
             ->whereDate('created_at', $today)
             ->pluck('unique_code')
+            ->map(fn ($v) => (int) $v)
             ->all();
 
         $usedToday = array_flip($usedToday);
 
-        // 1) kode yang belum dipakai hari ini
-        $candidates = [];
-        for ($i = 1; $i <= 999; $i++) {
-            if (! isset($usedToday[$i])) {
-                $candidates[] = $i;
-            }
+        // 1) 1 digit dulu
+        $code = $this->pickFromRange(1, 9, $usedToday);
+        if ($code !== null) {
+            return $code;
         }
 
-        if ($candidates !== []) {
-            return $candidates[array_rand($candidates)];
+        // 2) 2 digit
+        $code = $this->pickFromRange(10, 99, $usedToday);
+        if ($code !== null) {
+            return $code;
         }
 
-        // 2) semua terpakai hari ini -> pakai kode yang terakhir dipakai > 7 hari lalu
+        // 3) 3 digit, dibatasi di bawah 200
+        $code = $this->pickFromRange(100, 199, $usedToday);
+        if ($code !== null) {
+            return $code;
+        }
+
+        // 4) semua terpakai hari ini -> rotasi kode yang paling lama tidak dipakai
         $stale = Order::query()
-            ->where('payment_type', 'manual')
             ->whereNotNull('unique_code')
-            ->where('created_at', '<', now()->subDays(7))
+            ->where('unique_code', '<', 200)
             ->selectRaw('unique_code, MAX(created_at) as last_used')
             ->groupBy('unique_code')
             ->orderBy('last_used')
@@ -56,18 +63,27 @@ class UniqueCodeService
             return (int) $stale[array_rand($stale)];
         }
 
-        // 3) fallback: kode dengan pemakaian paling lama
-        $oldest = Order::query()
-            ->where('payment_type', 'manual')
-            ->whereNotNull('unique_code')
-            ->selectRaw('unique_code, MAX(created_at) as last_used')
-            ->groupBy('unique_code')
-            ->orderBy('last_used')
-            ->limit(50)
-            ->pluck('unique_code')
-            ->all();
+        return random_int(1, 9);
+    }
 
-        return $oldest !== [] ? (int) $oldest[0] : random_int(1, 999);
+    /**
+     * Ambil satu angka acak dari rentang yang belum dipakai hari ini.
+     */
+    private function pickFromRange(int $min, int $max, array $used): ?int
+    {
+        $candidates = [];
+
+        for ($i = $min; $i <= $max; $i++) {
+            if (! isset($used[$i])) {
+                $candidates[] = $i;
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        return $candidates[array_rand($candidates)];
     }
 
     /**

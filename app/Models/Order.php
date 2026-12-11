@@ -15,6 +15,8 @@ class Order extends Model
         'reference',
         'user_id',
         'plan_id',
+        'visit_date',
+        'checkin_code',
         'voucher_id',
         'voucher_code',
         'payment_type',
@@ -24,6 +26,9 @@ class Order extends Model
         'amount',
         'fee',
         'total',
+        'paid_amount',
+        'payment_date',
+        'amount_note',
         'status',
         'payment_method',
         'payment_channel',
@@ -34,6 +39,7 @@ class Order extends Model
         'claimed_paid_at',
         'verified_at',
         'verified_by',
+        'verified_by_name',
         'admin_note',
         'expires_at',
         'meta',
@@ -42,6 +48,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'visit_date' => 'date',
             'paid_at' => 'datetime',
             'claimed_paid_at' => 'datetime',
             'verified_at' => 'datetime',
@@ -53,6 +60,8 @@ class Order extends Model
             'unique_code' => 'integer',
             'fee' => 'integer',
             'total' => 'integer',
+            'paid_amount' => 'integer',
+            'payment_date' => 'date',
         ];
     }
 
@@ -61,6 +70,10 @@ class Order extends Model
         static::creating(function (self $order) {
             if (empty($order->reference)) {
                 $order->reference = 'AQW-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
+            }
+
+            if (empty($order->checkin_code)) {
+                $order->checkin_code = 'AQW-'.Str::upper(Str::random(10));
             }
         });
     }
@@ -88,5 +101,25 @@ class Order extends Model
     public function getIsPaidAttribute(): bool
     {
         return $this->status === 'paid';
+    }
+
+    public function getIsCashAttribute(): bool
+    {
+        return $this->payment_type === 'cash';
+    }
+
+    public function getIsVisitAttribute(): bool
+    {
+        return (bool) ($this->plan?->is_visit);
+    }
+
+    public function membership(): HasMany
+    {
+        return $this->hasMany(Membership::class);
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
     }
 }

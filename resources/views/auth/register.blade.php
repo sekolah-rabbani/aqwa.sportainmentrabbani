@@ -34,8 +34,8 @@
         <span>Jadwal latihan</span>
         <select name="gender">
           <option value="">Pilih nanti</option>
-          <option value="ikhwan" @selected(old('gender') === 'ikhwan')>Ikhwan (tanggal ganjil)</option>
-          <option value="akhwat" @selected(old('gender') === 'akhwat')>Akhwat (tanggal genap)</option>
+          <option value="ikhwan" @selected(old('gender') === 'ikhwan')>Laki-laki (tanggal ganjil)</option>
+          <option value="akhwat" @selected(old('gender') === 'akhwat')>Perempuan (tanggal genap)</option>
         </select>
       </label>
       <label>

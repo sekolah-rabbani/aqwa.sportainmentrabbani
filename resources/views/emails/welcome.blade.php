@@ -31,6 +31,6 @@
   </table>
 
   <p style="margin:0;font-size:13px;line-height:1.6;color:#6e6e73;">
-    Jadwal latihan: Ikhwan tanggal ganjil, Akhwat tanggal genap. Buka setiap hari 07.00–20.00.
+    Jadwal latihan: Laki-laki tanggal ganjil, Perempuan tanggal genap. Buka setiap hari 07.00–20.00.
   </p>
 @endsection

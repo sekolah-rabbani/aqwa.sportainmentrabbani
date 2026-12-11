@@ -23,7 +23,7 @@ class RegisterController extends Controller
     public function show(Request $request): View
     {
         return view('auth.register-wizard', [
-            'plans' => Plan::active()->get(),
+            'plans' => Plan::purchasable()->get(),
             'preselectedPlan' => $request->query('plan'),
         ]);
     }
@@ -43,15 +43,15 @@ class RegisterController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:aq_users,email'],
             'gender' => ['required', 'in:ikhwan,akhwat'],
-            'phone' => ['required', 'string', 'max:20', 'unique:aq_users,phone'],
+            'phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule, 'unique:aq_users,phone'],
             'weight_kg' => ['required', 'numeric', 'min:25', 'max:300'],
             'height_cm' => ['required', 'numeric', 'min:100', 'max:250'],
             'address' => ['required', 'string', 'max:500'],
 
-            // Kontak darurat
-            'emergency_name' => ['nullable', 'string', 'max:100'],
-            'emergency_relation' => ['nullable', 'string', 'max:60'],
-            'emergency_phone' => ['nullable', 'string', 'max:20'],
+            // Kontak darurat (wajib)
+            'emergency_name' => ['required', 'string', 'max:100'],
+            'emergency_relation' => ['required', 'string', 'max:60'],
+            'emergency_phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule],
 
             // Kesehatan
             'health_conditions' => ['required', 'array', 'min:1'],
@@ -68,8 +68,7 @@ class RegisterController extends Controller
             'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
 
             // Keanggotaan
-            'interested_plan_code' => ['nullable', 'string', 'exists:aq_plans,code'],
-            'preferred_start_date' => ['required', 'date', 'after_or_equal:today'],
+            'interested_plan_code' => ['nullable', 'string', 'exists:aq_mst_plans,code'],
 
             // Persetujuan
             'terms_accepted' => ['accepted'],
@@ -81,6 +80,9 @@ class RegisterController extends Controller
             'goals.required' => 'Pilih minimal satu tujuan latihan.',
             'goals_notes.required_if' => 'Jelaskan tujuan lainnya karena kamu memilih "Lainnya".',
             'preferred_times.required' => 'Pilih minimal satu preferensi waktu latihan.',
+            'emergency_name.required' => 'Nama kontak darurat wajib diisi.',
+            'emergency_relation.required' => 'Hubungan kontak darurat wajib diisi.',
+            'emergency_phone.required' => 'Nomor WhatsApp kontak darurat wajib diisi.',
         ]);
 
         $user = User::create([
@@ -92,9 +94,9 @@ class RegisterController extends Controller
             'weight_kg' => $data['weight_kg'],
             'height_cm' => $data['height_cm'],
             'address' => $data['address'],
-            'emergency_name' => $data['emergency_name'] ?? null,
-            'emergency_relation' => $data['emergency_relation'] ?? null,
-            'emergency_phone' => $data['emergency_phone'] ?? null,
+            'emergency_name' => $data['emergency_name'],
+            'emergency_relation' => $data['emergency_relation'],
+            'emergency_phone' => $data['emergency_phone'],
             'health_conditions' => $data['health_conditions'],
             'health_notes' => $data['health_notes'] ?? null,
             'on_medication' => (bool) $data['on_medication'],
@@ -103,7 +105,6 @@ class RegisterController extends Controller
             'goals_notes' => $data['goals_notes'] ?? null,
             'preferred_times' => $data['preferred_times'],
             'interested_plan_code' => $data['interested_plan_code'] ?? null,
-            'preferred_start_date' => $data['preferred_start_date'],
             'terms_accepted' => true,
             'terms_accepted_at' => now(),
             'terms_version' => 'v1.0',

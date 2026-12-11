@@ -170,17 +170,48 @@
   .wiz-extra.is-visible { display: block; }
 
   /* plan cards */
-  .wiz-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 720px) { .wiz-plans { grid-template-columns: 1fr; } }
+  .wiz-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 900px) { .wiz-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .wiz-plans { grid-template-columns: 1fr; } }
   .wiz-plan { position: relative; }
   .wiz-plan input { position: absolute; opacity: 0; pointer-events: none; }
   .wiz-plan-body {
-    display: flex; flex-direction: column; gap: 4px;
+    display: flex; flex-direction: column; gap: 5px;
     padding: 16px 18px; border-radius: 14px;
     background: var(--paper); box-shadow: inset 0 0 0 1px rgba(10,10,10,.09);
     cursor: pointer; transition: all .25s var(--ease); height: 100%;
   }
-  .wiz-plan-body strong { font-size: .95rem; }
+  .wiz-plan-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .wiz-plan-body strong { font-size: .95rem; font-weight: 700; }
+  .wiz-plan-popular {
+    padding: 2px 7px; border-radius: 999px;
+    font-size: .56rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--navy); background: var(--yellow);
+    white-space: nowrap;
+  }
+  .wiz-plan-was {
+    display: flex; align-items: center; gap: 6px;
+    font-size: .74rem; color: var(--mut);
+  }
+  .wiz-plan-strike {
+    position: relative;
+    font-weight: 600; font-variant-numeric: tabular-nums;
+    color: #a1a1a6;
+  }
+  .wiz-plan-strike::after {
+    content: "";
+    position: absolute; left: -2px; right: -2px; top: 52%;
+    height: 1.5px; border-radius: 2px;
+    background: #ff3b30;
+    transform: rotate(-7deg);
+  }
+  .wiz-plan-save {
+    padding: 2px 7px; border-radius: 999px;
+    font-size: .56rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+    color: #fff;
+    background: linear-gradient(135deg, #ff3b30, #ff6b3d);
+    white-space: nowrap;
+  }
   .wiz-plan-body b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .wiz-plan-body small { font-size: .76rem; color: var(--mut); }
   .wiz-plan input:checked + .wiz-plan-body {
@@ -194,13 +225,22 @@
     background: var(--yellow); color: var(--navy);
   }
   .wiz-plan--free .wiz-plan-body { background: #f0f4ff; }
+  .wiz-plan--free .wiz-plan-body b { color: var(--navy); }
 
   /* terms */
+  .terms-wrap {
+    position: relative;
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px rgba(10,10,10,.08);
+    overflow: hidden;
+  }
   .terms-box {
     max-height: 340px; overflow-y: auto;
-    padding: 20px 22px; border-radius: 14px;
-    background: var(--paper); box-shadow: inset 0 0 0 1px rgba(10,10,10,.08);
+    padding: 20px 22px 26px;
     font-size: .84rem; line-height: 1.65; color: var(--body);
+    scroll-behavior: smooth;
+    overscroll-behavior: contain;
   }
   .terms-box h4 { font-size: .88rem; font-weight: 700; margin: 18px 0 8px; color: var(--ink); }
   .terms-box h4:first-child { margin-top: 0; }
@@ -209,6 +249,63 @@
   .terms-box ul { margin: 6px 0 10px; padding-left: 20px; }
   .terms-box strong { color: var(--ink); }
 
+  /* scrollbar yang kelihatan jelas */
+  .terms-box::-webkit-scrollbar { width: 10px; }
+  .terms-box::-webkit-scrollbar-track { background: rgba(10,10,10,.04); border-radius: 999px; }
+  .terms-box::-webkit-scrollbar-thumb {
+    background: rgba(17,16,48,.28); border-radius: 999px;
+    border: 2px solid var(--paper);
+  }
+  .terms-box::-webkit-scrollbar-thumb:hover { background: rgba(17,16,48,.45); }
+  .terms-box { scrollbar-width: thin; scrollbar-color: rgba(17,16,48,.28) transparent; }
+
+  /* fade di bawah: tanda masih ada isi */
+  .terms-fade {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 76px;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 10px;
+    background: linear-gradient(0deg, var(--paper) 22%, rgba(245,245,247,.92) 55%, rgba(245,245,247,0) 100%);
+    pointer-events: none;
+    transition: opacity .35s ease, transform .35s ease;
+  }
+  .terms-fade.is-hidden { opacity: 0; transform: translateY(8px); }
+
+  .terms-scroll-hint {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 13px; border-radius: 999px;
+    font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+    color: var(--navy); background: var(--yellow);
+    box-shadow: 0 6px 16px rgba(253,207,10,.4);
+    animation: termsBob 1.8s ease-in-out infinite;
+  }
+  .terms-scroll-hint svg { flex: 0 0 auto; }
+  @keyframes termsBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(3px); }
+  }
+
+  /* progress baca */
+  .terms-progress {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 10px;
+    font-size: .74rem; font-weight: 600; color: var(--mut);
+  }
+  .terms-progress-bar {
+    flex: 1; height: 5px; border-radius: 999px;
+    background: rgba(10,10,10,.08); overflow: hidden;
+  }
+  .terms-progress-bar span {
+    display: block; height: 100%; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--yellow), var(--yellow-deep));
+    transition: width .25s ease, background .3s ease;
+  }
+  .terms-progress.is-done { color: #1c6b3a; }
+  .terms-progress.is-done .terms-progress-bar span {
+    background: linear-gradient(90deg, #34c759, #1c6b3a);
+  }
+
+  /* checkbox persetujuan */
   .terms-check {
     display: flex; align-items: flex-start; gap: 11px;
     margin-top: 18px; padding: 16px 18px;
@@ -216,8 +313,30 @@
     box-shadow: inset 0 0 0 1px rgba(253,207,10,.5);
     font-size: .86rem; line-height: 1.55; color: var(--body);
     cursor: pointer;
+    transition: background-color .3s ease, box-shadow .3s ease, opacity .3s ease;
   }
   .terms-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--navy); flex: 0 0 auto; }
+
+  /* terkunci sebelum selesai baca */
+  .terms-check.is-locked {
+    background: #f2f2f4;
+    box-shadow: inset 0 0 0 1px rgba(10,10,10,.1);
+    cursor: not-allowed;
+    opacity: .72;
+  }
+  .terms-check.is-locked input { cursor: not-allowed; }
+  .terms-check.is-locked .terms-check-text { color: var(--mut); }
+  .terms-check.is-unlocked {
+    background: #e9f9ee;
+    box-shadow: inset 0 0 0 1px rgba(28,107,58,.35);
+  }
+  .terms-lock-note {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 6px;
+    font-size: .76rem; font-weight: 700; color: #8a5a00;
+  }
+  .terms-lock-note svg { flex: 0 0 auto; }
+  .terms-check.is-unlocked .terms-lock-note { color: #1c6b3a; }
 
   /* footer nav */
   .wiz-foot {
@@ -247,9 +366,36 @@
     margin-top: 18px; padding: 16px 18px; border-radius: 14px;
     background: var(--paper); font-size: .84rem;
   }
-  .wiz-summary div { display: flex; justify-content: space-between; gap: 12px; }
-  .wiz-summary dt { color: var(--mut); }
-  .wiz-summary dd { margin: 0; font-weight: 700; text-align: right; }
+  .wiz-summary div {
+    display: flex; justify-content: space-between; gap: 12px;
+    min-width: 0;
+  }
+  .wiz-summary dt { flex: 0 0 auto; color: var(--mut); }
+  .wiz-summary dd {
+    margin: 0; font-weight: 700; text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* mobile: satu kolom, label di atas nilai supaya tidak ada teks keluar */
+  @media (max-width: 560px) {
+    .wiz-summary {
+      grid-template-columns: 1fr;
+      gap: 0;
+      padding: 4px 16px;
+    }
+    .wiz-summary div {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .wiz-summary div:last-child { border-bottom: 0; }
+    .wiz-summary dt { font-size: .72rem; letter-spacing: .02em; }
+    .wiz-summary dd { text-align: left; font-size: .88rem; }
+  }
 </style>
 @endpush
 
@@ -328,7 +474,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
                   </span>
                   <span class="gender-opt-text">
-                    <span class="gender-opt-title">Ikhwan</span>
+                    <span class="gender-opt-title">Laki-laki</span>
                     <span class="gender-opt-sub">Latihan tanggal ganjil</span>
                   </span>
                 </span>
@@ -340,13 +486,13 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M12 12v9"/><path d="M8.5 17.5h7"/></svg>
                   </span>
                   <span class="gender-opt-text">
-                    <span class="gender-opt-title">Akhwat</span>
+                    <span class="gender-opt-title">Perempuan</span>
                     <span class="gender-opt-sub">Latihan tanggal genap</span>
                   </span>
                 </span>
               </label>
             </div>
-            <p class="wiz-hint">Jenis kelamin menentukan jadwal latihan: Ikhwan di tanggal ganjil, Akhwat di tanggal genap.</p>
+            <p class="wiz-hint">Jenis kelamin menentukan jadwal latihan: Laki-laki di tanggal ganjil, Perempuan di tanggal genap.</p>
           </div>
 
           <label class="wiz-field">
@@ -370,21 +516,21 @@
           </label>
         </div>
 
-        <h3 class="wiz-panel-title" style="margin-top:28px;font-size:1rem;">Kontak darurat</h3>
-        <p class="wiz-panel-sub">Opsional, tapi sangat disarankan.</p>
+        <h3 class="wiz-panel-title" style="margin-top:28px;font-size:1rem;">Kontak darurat <em style="font-style:normal;color:var(--mut);font-weight:500;">*</em></h3>
+        <p class="wiz-panel-sub">Wajib diisi. Kami hubungi kontak ini hanya jika terjadi keadaan darurat saat latihan.</p>
 
         <div class="wiz-grid">
           <label class="wiz-field">
-            <span>Nama kontak</span>
-            <input type="text" name="emergency_name" value="{{ old('emergency_name') }}" placeholder="Nama keluarga/teman">
+            <span>Nama kontak <em>*</em></span>
+            <input type="text" name="emergency_name" value="{{ old('emergency_name') }}" placeholder="Nama keluarga/teman" required>
           </label>
           <label class="wiz-field">
-            <span>Hubungan</span>
-            <input type="text" name="emergency_relation" value="{{ old('emergency_relation') }}" placeholder="Ayah, Ibu, Saudara">
+            <span>Hubungan <em>*</em></span>
+            <input type="text" name="emergency_relation" value="{{ old('emergency_relation') }}" placeholder="Ayah, Ibu, Saudara" required>
           </label>
           <label class="wiz-field span-2">
-            <span>Nomor WhatsApp kontak darurat</span>
-            <input type="tel" name="emergency_phone" value="{{ old('emergency_phone') }}" placeholder="08xxxxxxxxxx">
+            <span>Nomor WhatsApp kontak darurat <em>*</em></span>
+            <input type="tel" name="emergency_phone" value="{{ old('emergency_phone') }}" placeholder="08xxxxxxxxxx" required>
           </label>
         </div>
       </div>
@@ -398,7 +544,7 @@
           <span>Kondisi kesehatan khusus <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="health_conditions[]" value="tidak_ada" @checked(in_array('tidak_ada', (array) old('health_conditions', [])))>
+              <input type="checkbox" name="health_conditions[]" value="tidak_ada" required @checked(in_array('tidak_ada', (array) old('health_conditions', [])))>
               <span>Tidak ada</span>
             </label>
             <label class="wiz-choice">
@@ -468,7 +614,7 @@
           <span>Tujuan utama bergabung <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="goals[]" value="turunkan_berat" @checked(in_array('turunkan_berat', (array) old('goals', [])))>
+              <input type="checkbox" name="goals[]" value="turunkan_berat" required @checked(in_array('turunkan_berat', (array) old('goals', [])))>
               <span>Menurunkan berat badan</span>
             </label>
             <label class="wiz-choice">
@@ -496,7 +642,7 @@
           <span>Preferensi waktu latihan <em>*</em></span>
           <div class="wiz-choices wiz-choices--multi">
             <label class="wiz-choice">
-              <input type="checkbox" name="preferred_times[]" value="pagi" @checked(in_array('pagi', (array) old('preferred_times', [])))>
+              <input type="checkbox" name="preferred_times[]" value="pagi" required @checked(in_array('pagi', (array) old('preferred_times', [])))>
               <span>Pagi</span>
             </label>
             <label class="wiz-choice">
@@ -530,9 +676,20 @@
                 <input type="radio" name="interested_plan_code" value="{{ $plan->code }}"
                        @checked(old('interested_plan_code', $preselectedPlan) === $plan->code)>
                 <span class="wiz-plan-body">
-                  <strong>{{ $plan->name }}</strong>
+                  <span class="wiz-plan-head">
+                    <strong>{{ $plan->name }}</strong>
+                    @if ($plan->is_popular)
+                      <span class="wiz-plan-popular">Populer</span>
+                    @endif
+                  </span>
+                  @if ($plan->is_promo_active)
+                    <span class="wiz-plan-was">
+                      <span class="wiz-plan-strike">Rp{{ number_format($plan->compare_price, 0, ',', '.') }}</span>
+                      <span class="wiz-plan-save">−{{ $plan->discount_percent }}%</span>
+                    </span>
+                  @endif
                   <b>Rp{{ number_format($plan->price, 0, ',', '.') }}</b>
-                  <small>{{ $plan->duration_months }} bulan</small>
+                  <small>{{ $plan->duration_label }} &middot; Rp{{ number_format($plan->price_per_month, 0, ',', '.') }}/{{ $plan->price_unit }}</small>
                 </span>
               </label>
             @endforeach
@@ -540,11 +697,10 @@
           <p class="wiz-hint">Pilih "Daftar akun dulu" kalau ingin melihat-lihat. Kamu bisa memilih paket kapan saja setelah akun dibuat.</p>
         </div>
 
-        <label class="wiz-field">
-          <span>Tanggal mulai membership <em>*</em></span>
-          <input type="date" name="preferred_start_date" value="{{ old('preferred_start_date', now()->toDateString()) }}" required min="{{ now()->toDateString() }}">
-          <p class="wiz-hint">Membership dihitung mulai tanggal ini setelah pembayaran berhasil.</p>
-        </label>
+        <div class="wiz-note" style="margin-bottom:8px;">
+          <strong>Tanggal mulai membership mengikuti tanggal pembayaran</strong> yang sudah dilakukan dan diverifikasi.
+          Kamu tidak perlu memilih tanggal lagi. Untuk paket <em>Per Visit</em>, tanggal kunjungan dipilih saat checkout.
+        </div>
       </div>
 
       {{-- STEP 4: PERSETUJUAN --}}
@@ -552,8 +708,9 @@
         <h2 class="wiz-panel-title">Persetujuan &amp; ketentuan</h2>
         <p class="wiz-panel-sub">Baca dengan teliti sebelum menyetujui.</p>
 
-        <div class="terms-box">
-          <h4>1. Kondisi Kesehatan &amp; Kesadaran Risiko</h4>
+        <div class="terms-wrap">
+          <div class="terms-box" id="termsBox" tabindex="0" role="region" aria-label="Syarat dan ketentuan AQWA Gym">
+            <h4>1. Kondisi Kesehatan &amp; Kesadaran Risiko</h4>
           <ol>
             <li>Saya menyatakan berada dalam kondisi fisik dan mental yang sehat serta layak untuk melakukan aktivitas olahraga fisik.</li>
             <li>Saya menyadari bahwa aktivitas latihan beban, kardio, dan penggunaan peralatan kebugaran memiliki risiko cedera fisik yang tidak dapat dihindari sepenuhnya.</li>
@@ -586,13 +743,31 @@
 
           <h4>4. Sanksi Pelanggaran</h4>
           <p>Saya memahami bahwa pelanggaran terhadap tata tertib keselamatan atau perusakan fasilitas secara disengaja dapat dikenakan teguran, kewajiban ganti rugi, hingga pencabutan hak keanggotaan tanpa pengembalian biaya (non-refundable).</p>
+          </div>
+
+          <div class="terms-fade" id="termsFade" aria-hidden="true">
+            <span class="terms-scroll-hint">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></svg>
+              Scroll untuk baca semua
+            </span>
+          </div>
         </div>
 
-        <label class="terms-check">
-          <input type="checkbox" name="terms_accepted" value="1" required @checked(old('terms_accepted'))>
-          <span>
+        <div class="terms-progress" id="termsProgress">
+          <div class="terms-progress-bar"><span id="termsProgressBar"></span></div>
+          <span id="termsProgressText">0% dibaca</span>
+        </div>
+
+        <label class="terms-check is-locked" id="termsCheck">
+          <input type="checkbox" name="terms_accepted" value="1" required
+                 id="termsAccepted" disabled @checked(old('terms_accepted'))>
+          <span class="terms-check-text">
             <strong>Dengan ini saya bersedia mengikuti semua aturan yang berlaku di Aqwa Gym.</strong><br>
             Saya sudah membaca dan memahami aturan. Saya menyatakan bahwa informasi yang saya berikan adalah benar dan saya menyetujui syarat serta ketentuan keanggotaan yang berlaku. Saya mengizinkan Sportainment Rabbani untuk menggunakan data saya untuk keperluan komunikasi terkait layanan gym.
+            <span class="terms-lock-note" id="termsLockNote">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              <span id="termsLockText">Baca sampai bawah dulu untuk mengaktifkan centang ini.</span>
+            </span>
           </span>
         </label>
 
@@ -692,6 +867,11 @@
       if (!g.required) continue;
       var checked = g.items.some(function (x) { return x.checked; });
       if (!checked) {
+        if (name === 'terms_accepted') {
+          var termsBox = document.getElementById('termsBox');
+          if (termsBox) termsBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return 'Baca dulu syarat & ketentuan sampai bawah, lalu centang persetujuan.';
+        }
         var label = g.items[0].closest('.wiz-field')?.querySelector('span')?.textContent.replace('*', '').trim() || name;
         return 'Pilih minimal satu untuk "' + label + '".';
       }
@@ -712,15 +892,14 @@
     var data = new FormData(form);
     var plan = data.get('interested_plan_code');
     var planLabel = plan ? (form.querySelector('input[name="interested_plan_code"][value="' + plan + '"]')?.closest('.wiz-plan')?.querySelector('strong')?.textContent || plan) : 'Daftar akun dulu';
-    var gender = data.get('gender') === 'ikhwan' ? 'Ikhwan (ganjil)' : data.get('gender') === 'akhwat' ? 'Akhwat (genap)' : '—';
-    var start = data.get('preferred_start_date') || '—';
+    var gender = data.get('gender') === 'ikhwan' ? 'Laki-laki (ganjil)' : data.get('gender') === 'akhwat' ? 'Perempuan (genap)' : '—';
 
     summary.innerHTML =
       '<div><dt>Nama</dt><dd>' + (data.get('name') || '—') + '</dd></div>' +
       '<div><dt>Email</dt><dd>' + (data.get('email') || '—') + '</dd></div>' +
       '<div><dt>Jadwal</dt><dd>' + gender + '</dd></div>' +
       '<div><dt>Keanggotaan</dt><dd>' + planLabel + '</dd></div>' +
-      '<div><dt>Mulai</dt><dd>' + start + '</dd></div>' +
+      '<div><dt>Mulai</dt><dd>Mengikuti tanggal pembayaran</dd></div>' +
       '<div><dt>WhatsApp</dt><dd>' + (data.get('phone') || '—') + '</dd></div>';
   }
 
@@ -750,6 +929,11 @@
     footInfo.textContent = 'Langkah ' + current + ' dari ' + total;
 
     if (current === total) buildSummary();
+
+    // panel 4 baru terlihat sekarang -> hitung ulang status baca
+    if (current === total && typeof window.__termsUpdate === 'function') {
+      requestAnimationFrame(function () { window.__termsUpdate(); });
+    }
 
     window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
   }
@@ -814,6 +998,64 @@
 
   bindConditional('healthLainnya', 'healthNotesWrap', 'healthNotes');
   bindConditional('goalsLainnya', 'goalsNotesWrap', 'goalsNotes');
+
+  /* ---------- syarat & ketentuan: wajib baca sampai bawah ---------- */
+  (function initTerms() {
+    var box = document.getElementById('termsBox');
+    var fade = document.getElementById('termsFade');
+    var progress = document.getElementById('termsProgress');
+    var bar = document.getElementById('termsProgressBar');
+    var progressText = document.getElementById('termsProgressText');
+    var check = document.getElementById('termsCheck');
+    var input = document.getElementById('termsAccepted');
+    var lockText = document.getElementById('termsLockText');
+    if (!box || !input) return;
+
+    var unlocked = false;
+
+    function setUnlocked(on) {
+      if (unlocked === on) return;
+      unlocked = on;
+
+      input.disabled = !on;
+      check.classList.toggle('is-locked', !on);
+      check.classList.toggle('is-unlocked', on);
+      progress.classList.toggle('is-done', on);
+
+      if (on) {
+        progressText.textContent = 'Selesai dibaca';
+        lockText.textContent = 'Kamu sudah membaca semua. Silakan centang persetujuan.';
+      } else {
+        lockText.textContent = 'Baca sampai bawah dulu untuk mengaktifkan centang ini.';
+      }
+    }
+
+    function update() {
+      // panel tersembunyi (display:none) -> ukuran 0, jangan dihitung
+      if (box.clientHeight === 0) return;
+
+      var max = box.scrollHeight - box.clientHeight;
+      var pct = max <= 4 ? 100 : Math.min(100, Math.round((box.scrollTop / max) * 100));
+
+      bar.style.width = pct + '%';
+      if (!unlocked) progressText.textContent = pct + '% dibaca';
+
+      // fade hilang saat sudah mendekati bawah
+      if (fade) fade.classList.toggle('is-hidden', pct >= 92);
+
+      if (pct >= 92) setUnlocked(true);
+    }
+
+    box.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+
+    // kalau user sudah pernah centang (old input), buka juga
+    if (input.checked) setUnlocked(true);
+
+    // simpan supaya bisa dipanggil ulang saat panel dibuka
+    window.__termsUpdate = update;
+    update();
+  })();
 
   /* ---------- password visibility toggle ---------- */
   Array.prototype.forEach.call(document.querySelectorAll('.pw-toggle'), function (btn) {

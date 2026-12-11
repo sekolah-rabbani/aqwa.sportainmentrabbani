@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\MailService;
@@ -33,7 +34,7 @@ class CheckoutController extends Controller
 
     public function index(Request $request): View
     {
-        $plans = Plan::active()->get();
+        $plans = Plan::purchasable()->get();
         $selected = $plans->firstWhere('code', $request->query('plan'))
             ?? $plans->firstWhere('is_popular')
             ?? $plans->first();
@@ -47,21 +48,89 @@ class CheckoutController extends Controller
             $grouped[$cat][] = $channel;
         }
 
+        // metode pembayaran dari database
+        $paymentMethods = PaymentMethod::visible()->get();
+
+        // Tripay hanya dianggap siap kalau kredensial lengkap DAN ada channel
+        $tripayReady = $this->tripay->isConfigured() && count($channels) > 0;
+
+        // kalau tripay tidak siap, sembunyikan semua metode tripay
+        if (! $tripayReady) {
+            $paymentMethods = $paymentMethods->reject(fn ($m) => $m->is_tripay)->values();
+        }
+
+        $bankMethods = $paymentMethods->filter(fn ($m) => $m->is_bank)->values();
+        $qrisMethods = $paymentMethods->filter(fn ($m) => $m->is_qris)->values();
+        $tripayMethods = $paymentMethods->filter(fn ($m) => $m->is_tripay)->values();
+        $cashMethods = $paymentMethods->filter(fn ($m) => $m->is_cash)->values();
+
         return view('checkout.index', [
             'plans' => $plans,
             'selected' => $selected,
             'channels' => $channels,
             'groupedChannels' => $grouped,
-            'tripayReady' => $this->tripay->isConfigured(),
+            'tripayReady' => $tripayReady,
+            'paymentMethods' => $paymentMethods,
+            'bankMethods' => $bankMethods,
+            'qrisMethods' => $qrisMethods,
+            'tripayMethods' => $tripayMethods,
+            'cashMethods' => $cashMethods,
             'manual' => config('aqwa.manual'),
+            'qrisStatic' => config('aqwa.qris_static'),
             'feeBorneByMerchant' => $this->fees->borneByMerchant(),
             'plansJson' => $plans->map(fn ($p) => [
                 'code' => $p->code,
                 'name' => $p->name,
                 'months' => $p->duration_months,
+                'days' => $p->duration_days,
+                'type' => $p->type,
+                'is_visit' => $p->is_visit,
+                'duration_label' => $p->duration_label,
                 'price' => $p->price,
+                'compare_price' => $p->is_promo_active ? (int) $p->compare_price : null,
+                'discount_percent' => $p->discount_percent,
             ])->values(),
+            'operatingHoursJson' => $this->operatingHoursByDay(),
         ]);
+    }
+
+    /**
+     * Jam operasional per hari untuk JS checkout.
+     * Indeks 0 = Senin ... 6 = Minggu.
+     *
+     * @return array<int, array{open:string,close:string,label:string}|null>
+     */
+    protected function operatingHoursByDay(): array
+    {
+        $rows = \App\Models\OperatingHour::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $out = [];
+
+        for ($day = 0; $day <= 6; $day++) {
+            $match = null;
+
+            foreach ($rows as $row) {
+                $days = is_array($row->days) ? array_map('intval', $row->days) : [];
+
+                if ($days === [] || in_array($day, $days, true)) {
+                    $match = $row;
+                    break;
+                }
+            }
+
+            $out[$day] = $match
+                ? [
+                    'open' => \App\Models\OperatingHour::normalizeTime($match->open_time) ?? '00:00',
+                    'close' => \App\Models\OperatingHour::normalizeTime($match->close_time) ?? '00:00',
+                    'label' => $match->label,
+                ]
+                : null;
+        }
+
+        return $out;
     }
 
     /**
@@ -71,10 +140,10 @@ class CheckoutController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:40'],
-            'plan' => ['required', 'exists:aq_plans,code'],
+            'plan' => ['required', 'exists:aq_mst_plans,code'],
         ]);
 
-        $plan = Plan::where('code', $data['plan'])->firstOrFail();
+        $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
         $result = $this->vouchers->validate($data['code'], $plan->price, $request->user());
 
         if (! $result['ok']) {
@@ -101,15 +170,19 @@ class CheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'plan' => ['required', 'exists:aq_plans,code'],
-            'payment_type' => ['required', 'in:tripay,manual'],
+            'plan' => ['required', 'exists:aq_mst_plans,code'],
+            'payment_type' => ['required', 'in:tripay,manual,qris_static,cash'],
+            'payment_method_code' => ['nullable', 'string', 'max:40'],
             'method' => ['nullable', 'string', 'max:40'],
             'voucher_code' => ['nullable', 'string', 'max:40'],
+
+            // Tanggal kunjungan hanya untuk paket visit (ditentukan sistem)
+            'visit_date' => ['nullable', 'date'],
 
             'create_account' => ['nullable', 'boolean'],
             'name' => ['nullable', 'required_if:create_account,1', 'string', 'max:100'],
             'email' => ['nullable', 'required_if:create_account,1', 'email', 'max:150', 'unique:aq_users,email'],
-            'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', 'unique:aq_users,phone'],
+            'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', new \App\Rules\PhoneNumberRule, 'unique:aq_users,phone'],
             'gender' => ['nullable', 'required_if:create_account,1', 'in:ikhwan,akhwat'],
             'password' => ['nullable', 'required_if:create_account,1', 'string', 'min:8', 'confirmed'],
 
@@ -117,6 +190,12 @@ class CheckoutController extends Controller
             'weight_kg' => ['nullable', 'required_if:create_account,1', 'numeric', 'min:25', 'max:300'],
             'height_cm' => ['nullable', 'required_if:create_account,1', 'numeric', 'min:100', 'max:250'],
             'address' => ['nullable', 'required_if:create_account,1', 'string', 'max:500'],
+
+            // kontak darurat (wajib)
+            'emergency_name' => ['nullable', 'required_if:create_account,1', 'string', 'max:100'],
+            'emergency_relation' => ['nullable', 'required_if:create_account,1', 'string', 'max:60'],
+            'emergency_phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', new \App\Rules\PhoneNumberRule],
+
             'health_conditions' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
             'health_conditions.*' => ['string', 'in:riwayat_cedera,penyakit_jantung,asma,tidak_ada,lainnya'],
             'health_notes' => ['nullable', 'string', 'max:1000'],
@@ -127,17 +206,57 @@ class CheckoutController extends Controller
             'goals_notes' => ['nullable', 'string', 'max:1000'],
             'preferred_times' => ['nullable', 'required_if:create_account,1', 'array', 'min:1'],
             'preferred_times.*' => ['string', 'in:pagi,siang,sore,malam'],
-            'preferred_start_date' => ['nullable', 'required_if:create_account,1', 'date', 'after_or_equal:today'],
             'terms_accepted' => ['nullable', 'accepted_if:create_account,1'],
         ], [
             'email.unique' => 'Email ini sudah terdaftar. Silakan masuk dulu.',
             'phone.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk dulu.',
             'terms_accepted.accepted_if' => 'Kamu harus menyetujui aturan dan ketentuan AQWA Gym.',
+            'emergency_name.required_if' => 'Nama kontak darurat wajib diisi.',
+            'emergency_relation.required_if' => 'Hubungan kontak darurat wajib diisi.',
+            'emergency_phone.required_if' => 'Nomor WhatsApp kontak darurat wajib diisi.',
         ]);
 
-        $plan = Plan::where('code', $data['plan'])->firstOrFail();
+        $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
         $user = $request->user();
         $isNewAccount = ! $user && $request->boolean('create_account');
+
+        /*
+        |------------------------------------------------------------------
+        | Paket Per Visit: tanggal kunjungan ditentukan sistem.
+        |
+        | Aturan baru:
+        |  - Tiket visit hanya berlaku pada hari pembelian.
+        |  - Tidak bisa di-reschedule; kalau tidak datang, tiket hangus.
+        |  - Harus sesuai jadwal ganjil/genap, jadi kalau hari ini tidak
+        |    cocok, tanggal bergeser ke hari berikutnya yang cocok.
+        |------------------------------------------------------------------
+        */
+        $visitDate = null;
+
+        if ($plan->is_visit) {
+            $gender = $user?->gender ?? ($data['gender'] ?? null);
+
+            $parity = match ($gender) {
+                'ikhwan' => 'odd',
+                'akhwat' => 'even',
+                default => null,
+            };
+
+            $today = \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+            $visitDate = $today->copy();
+
+            if ($parity !== null) {
+                $isValid = $parity === 'odd'
+                    ? $visitDate->day % 2 === 1
+                    : $visitDate->day % 2 === 0;
+
+                if (! $isValid) {
+                    $visitDate->addDay();
+                }
+            }
+
+            $data['visit_date'] = $visitDate->toDateString();
+        }
 
         if (! $user) {
             if (! $request->boolean('create_account')) {
@@ -155,6 +274,9 @@ class CheckoutController extends Controller
                 'weight_kg' => $data['weight_kg'] ?? null,
                 'height_cm' => $data['height_cm'] ?? null,
                 'address' => $data['address'] ?? null,
+                'emergency_name' => $data['emergency_name'] ?? null,
+                'emergency_relation' => $data['emergency_relation'] ?? null,
+                'emergency_phone' => $data['emergency_phone'] ?? null,
                 'health_conditions' => $data['health_conditions'] ?? null,
                 'health_notes' => $data['health_notes'] ?? null,
                 'on_medication' => isset($data['on_medication']) ? (bool) $data['on_medication'] : null,
@@ -162,7 +284,6 @@ class CheckoutController extends Controller
                 'goals' => $data['goals'] ?? null,
                 'goals_notes' => $data['goals_notes'] ?? null,
                 'preferred_times' => $data['preferred_times'] ?? null,
-                'preferred_start_date' => $data['preferred_start_date'] ?? null,
                 'terms_accepted' => true,
                 'terms_accepted_at' => now(),
                 'terms_version' => 'v1.0',
@@ -189,7 +310,15 @@ class CheckoutController extends Controller
         }
 
         $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount) {
-            $isManual = $data['payment_type'] === 'manual';
+            // 'manual', 'qris_static', dan 'cash' tidak memakai payment gateway.
+            $isManual = in_array($data['payment_type'], ['manual', 'qris_static'], true);
+            $isCash = $data['payment_type'] === 'cash';
+
+            // metode pembayaran dari database (opsional, untuk tampilan halaman pesanan)
+            $methodCode = $data['payment_method_code'] ?? null;
+            $paymentMethod = $methodCode
+                ? PaymentMethod::where('code', $methodCode)->first()
+                : null;
 
             // voucher dipotong dulu, baru kode unik ditambahkan
             $afterDiscount = max(0, $plan->price - $discount);
@@ -201,6 +330,7 @@ class CheckoutController extends Controller
             $order = Order::create([
                 'user_id' => $user->id,
                 'plan_id' => $plan->id,
+                'visit_date' => $plan->is_visit ? ($data['visit_date'] ?? null) : null,
                 'voucher_id' => $voucher?->id,
                 'voucher_code' => $voucher?->code,
                 'payment_type' => $data['payment_type'],
@@ -211,15 +341,18 @@ class CheckoutController extends Controller
                 'fee' => 0,
                 'total' => $total,
                 'status' => 'unpaid',
-                'payment_method' => $data['method'] ?? null,
-                'expires_at' => now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
+                'payment_method' => $data['method'] ?? $methodCode,
+                'expires_at' => $isCash
+                    ? null
+                    : now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
+                'meta' => $paymentMethod ? ['payment_method_code' => $paymentMethod->code] : null,
             ]);
 
             if ($voucher) {
                 $this->vouchers->consume($voucher);
             }
 
-            if (! $isManual) {
+            if (! $isManual && ! $isCash) {
                 if (! $this->tripay->isConfigured()) {
                     throw ValidationException::withMessages([
                         'payment_type' => 'Payment gateway belum aktif. Pilih Transfer Manual atau hubungi admin.',
@@ -304,10 +437,131 @@ class CheckoutController extends Controller
     {
         abort_unless($order->user_id === auth()->id(), 403);
 
+        $order->load('plan', 'user');
+
+        // metode pembayaran yang dipakai pesanan ini (dari database)
+        $methodCode = $order->meta['payment_method_code'] ?? null;
+        $paymentMethod = $methodCode
+            ? PaymentMethod::where('code', $methodCode)->first()
+            : null;
+
+        // fallback sesuai tipe pembayaran pesanan
+        if (! $paymentMethod) {
+            $fallbackType = match ($order->payment_type) {
+                'qris_static' => PaymentMethod::TYPE_QRIS,
+                'cash' => PaymentMethod::TYPE_CASH,
+                default => PaymentMethod::TYPE_BANK,
+            };
+
+            $paymentMethod = PaymentMethod::where('type', $fallbackType)
+                ->orderBy('sort_order')
+                ->first();
+        }
+
         return view('checkout.show', [
-            'order' => $order->load('plan'),
+            'order' => $order,
+            'paymentMethod' => $paymentMethod,
             'manual' => config('aqwa.manual'),
+            'qrisStatic' => config('aqwa.qris_static'),
         ]);
+    }
+
+    /**
+     * Verifikasi pembayaran tunai di tempat (dipakai admin/resepsionis).
+     *
+     * Admin memasukkan:
+     *  - nominal diterima (bisa beda dari total tagihan, mis. tanpa kode unik)
+     *  - tanggal transaksi masuk (patokan tanggal membership, bukan tanggal verifikasi)
+     */
+    public function verifyCash(Request $request, Order $order): RedirectResponse
+    {
+        abort_unless($order->payment_type === 'cash', 404);
+
+        // Hanya admin AQWA atau pemilik pesanan (mode demo lokal) yang boleh verifikasi.
+        $user = $request->user();
+        $isOwner = $user && (int) $order->user_id === (int) $user->id;
+        $isAdmin = $user && (bool) $user->is_admin;
+
+        abort_unless($isAdmin || ($isOwner && app()->environment('local')), 403);
+
+        if ($order->status === 'paid') {
+            return back()->with('status', 'Pesanan ini sudah lunas.');
+        }
+
+        $data = $request->validate([
+            'verified_by_name' => ['required', 'string', 'max:100'],
+            'paid_amount' => ['nullable', 'integer', 'min:0'],
+            'payment_date' => ['nullable', 'date'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'verified_by_name.required' => 'Nama petugas verifikasi wajib diisi.',
+            'paid_amount.integer' => 'Nominal diterima harus berupa angka.',
+            'payment_date.date' => 'Tanggal transaksi tidak valid.',
+        ]);
+
+        // Default: nominal diterima = total tagihan, tanggal = hari ini.
+        $paidAmount = (int) ($data['paid_amount'] ?? $order->total);
+        $paymentDate = isset($data['payment_date'])
+            ? \Carbon\Carbon::parse($data['payment_date'], 'Asia/Jakarta')->startOfDay()
+            : \Carbon\Carbon::now('Asia/Jakarta')->startOfDay();
+
+        // Catatan otomatis kalau nominal beda.
+        $amountNote = null;
+
+        if ($paidAmount !== (int) $order->total) {
+            $diff = $paidAmount - (int) $order->total;
+            $amountNote = 'Nominal diterima Rp '.number_format($paidAmount, 0, ',', '.')
+                .' (selisih '.($diff > 0 ? '+' : '−').'Rp '.number_format(abs($diff), 0, ',', '.').')';
+        }
+
+        DB::transaction(function () use ($order, $data, $paidAmount, $paymentDate, $amountNote) {
+            $order->update([
+                'verified_by_name' => $data['verified_by_name'],
+                'admin_note' => $data['note'] ?? $order->admin_note,
+                'paid_amount' => $paidAmount,
+                'payment_date' => $paymentDate->toDateString(),
+                'amount_note' => $amountNote,
+            ]);
+
+            $this->activate($order, $paymentDate);
+
+            $order->payments()->create([
+                'provider' => 'cash',
+                'provider_reference' => 'CASH-'.$order->reference,
+                'method' => 'cash',
+                'amount' => $order->amount,
+                'fee_merchant' => 0,
+                'fee_customer' => 0,
+                'total_fee' => 0,
+                'amount_received' => $paidAmount,
+                'status' => 'paid',
+                'raw_payload' => [
+                    'source' => 'cash',
+                    'verified_by' => $data['verified_by_name'],
+                    'payment_date' => $paymentDate->toDateString(),
+                    'amount_note' => $amountNote,
+                ],
+                'paid_at' => $paymentDate,
+            ]);
+
+            // Arsip lampiran dokumen untuk transaksi ini.
+            app(\App\Services\MemberDocumentService::class)->recordForOrder($order, $paymentDate);
+        });
+
+        $order->load('user', 'plan');
+
+        if ($order->user) {
+            $this->mail->send($order->user, new \App\Mail\PaymentStatusMail($order, 'paid'), 'payment-paid');
+        }
+
+        $message = 'Pembayaran terverifikasi. Membership aktif mulai '
+            .$paymentDate->translatedFormat('d F Y').'.';
+
+        if ($amountNote) {
+            $message .= ' '.$amountNote.'.';
+        }
+
+        return back()->with('status', $message);
     }
 
     /**
@@ -346,29 +600,75 @@ class CheckoutController extends Controller
 
     /**
      * Aktifkan membership setelah pembayaran lunas.
-     * Tanggal mulai mengikuti pilihan user saat pendaftaran (kalau masih di depan),
-     * kalau sudah lewat dipakai hari ini.
+     *
+     * Aturan:
+     * - Tanggal mulai = tanggal pembayaran terverifikasi (bukan pilihan user).
+     * - 1 bulan = 30 hari.
+     * - Paket "visit" tidak membuat membership, hanya pass kunjungan.
+     * - Kalau user masih punya membership aktif, masa aktif ditumpuk
+     *   (mulai setelah membership lama habis) — menambah kuota.
+     * - Nomor member permanen disimpan di aq_users.member_code dan dipakai ulang
+     *   untuk semua perpanjangan.
      */
-    public function activate(Order $order): Membership
+    public function activate(Order $order, ?\Carbon\Carbon $paidAt = null): ?Membership
     {
-        $order->update(['status' => 'paid', 'paid_at' => now(), 'verified_at' => now()]);
+        $paidAt = ($paidAt ?? \Carbon\Carbon::now('Asia/Jakarta'))->copy();
+
+        $order->update([
+            'status' => 'paid',
+            'paid_at' => $paidAt,
+            'verified_at' => \Carbon\Carbon::now('Asia/Jakarta'),
+        ]);
 
         $plan = $order->plan;
         $user = $order->user;
 
-        $preferred = $user?->preferred_start_date;
-        $startsAt = ($preferred && $preferred->isFuture()) ? $preferred->copy() : now()->startOfDay();
-        $endsAt = $startsAt->copy()->addMonths($plan->duration_months);
+        if (! $plan || ! $user) {
+            return null;
+        }
 
-        $membership = Membership::create([
+        // Paket per kunjungan: tidak membuat membership.
+        if ($plan->is_visit) {
+            return null;
+        }
+
+        $durationDays = $plan->duration_days;
+
+        // Cari membership aktif terakhir milik user ini.
+        $aktif = Membership::query()
+            ->where('user_id', $order->user_id)
+            ->where('status', 'active')
+            ->whereDate('ends_at', '>=', $paidAt->toDateString())
+            ->orderByDesc('ends_at')
+            ->first();
+
+        if ($aktif) {
+            // Tumpuk: mulai sehari setelah membership lama berakhir.
+            $startsAt = $aktif->ends_at->copy()->addDay();
+        } else {
+            $startsAt = $paidAt->copy()->startOfDay();
+        }
+
+        $endsAt = $startsAt->copy()->addDays($durationDays);
+
+        // Nomor member permanen: pakai yang sudah ada, atau buat baru sekali.
+        $memberCode = $user->permanentMemberCode();
+
+        if (! $memberCode) {
+            $memberCode = \App\Support\MemberCode::generate($user->gender, $paidAt);
+
+            $user->update(['member_code' => $memberCode]);
+        }
+
+        return Membership::create([
             'user_id' => $order->user_id,
             'plan_id' => $plan->id,
-            'member_code' => 'AQW-'.Str::upper(Str::random(8)),
+            'order_id' => $order->id,
+            'member_code' => $memberCode,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
+            'duration_days' => $durationDays,
             'status' => 'active',
         ]);
-
-        return $membership;
     }
 }
