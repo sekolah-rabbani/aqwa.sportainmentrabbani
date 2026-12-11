@@ -36,9 +36,42 @@ Route::post('/checkout/cek-voucher', [CheckoutController::class, 'checkVoucher']
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
 Route::get('/checkout/{order:reference}', [CheckoutController::class, 'show'])->middleware('auth')->name('checkout.show');
 Route::post('/checkout/{order:reference}/sudah-bayar', [CheckoutController::class, 'claimPaid'])->middleware('auth')->name('checkout.claim');
+Route::post('/checkout/{order:reference}/verifikasi-cash', [CheckoutController::class, 'verifyCash'])->middleware('auth')->name('checkout.verifyCash');
 
 // Member dashboard
 Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
+
+// Member area
+Route::middleware('auth')->prefix('member')->name('member.')->group(function () {
+    Route::get('presensi', [\App\Http\Controllers\Member\AttendanceController::class, 'index'])->name('attendance');
+    Route::post('presensi/check-out', [\App\Http\Controllers\Member\AttendanceController::class, 'checkOut'])->name('attendance.checkOut');
+    Route::post('presensi/scan', [\App\Http\Controllers\Member\AttendanceController::class, 'scan'])->name('attendance.scan');
+
+    Route::get('kartu', [\App\Http\Controllers\Member\CardController::class, 'index'])->name('card');
+    Route::get('kartu/download', [\App\Http\Controllers\Member\CardController::class, 'download'])->name('card.download');
+    Route::get('kartu/download-belakang', [\App\Http\Controllers\Member\CardController::class, 'downloadBack'])->name('card.downloadBack');
+    Route::get('kartu/cetak', [\App\Http\Controllers\Member\CardController::class, 'print'])->name('card.print');
+    Route::get('kartu/visit/{order:reference}/download', [\App\Http\Controllers\Member\CardController::class, 'downloadVisit'])->name('card.downloadVisit');
+    Route::get('kartu/visit/{order:reference}/cetak', [\App\Http\Controllers\Member\CardController::class, 'printVisit'])->name('card.printVisit');
+
+    Route::get('pesanan', [\App\Http\Controllers\Member\OrderController::class, 'index'])->name('orders');
+    Route::get('pesanan/{order:reference}', [\App\Http\Controllers\Member\OrderController::class, 'show'])->name('orders.show');
+
+    Route::get('profil', [\App\Http\Controllers\Member\ProfileController::class, 'index'])->name('profile');
+    Route::put('profil', [\App\Http\Controllers\Member\ProfileController::class, 'update'])->name('profile.update');
+    Route::put('profil/password', [\App\Http\Controllers\Member\ProfileController::class, 'password'])->name('profile.password');
+
+    // Dokumen keanggotaan
+    Route::get('dokumen', [\App\Http\Controllers\Member\DocumentController::class, 'index'])->name('documents');
+    Route::get('dokumen/tanda-tangan', [\App\Http\Controllers\Member\DocumentController::class, 'signature'])->name('signature');
+    Route::post('dokumen/tanda-tangan', [\App\Http\Controllers\Member\DocumentController::class, 'storeSignature'])->name('signature.store');
+    Route::get('dokumen/{document}/unduh', [\App\Http\Controllers\Member\DocumentController::class, 'download'])->name('documents.download');
+    Route::get('dokumen/{document}/pratinjau', [\App\Http\Controllers\Member\DocumentController::class, 'preview'])->name('documents.preview');
+
+    // Gambar member (tanda tangan & foto) — lewat route supaya tidak bergantung symlink
+    Route::get('dokumen/gambar/tanda-tangan', [\App\Http\Controllers\Member\MemberImageController::class, 'signature'])->name('image.signature');
+    Route::get('dokumen/gambar/foto', [\App\Http\Controllers\Member\MemberImageController::class, 'photo'])->name('image.photo');
+});
 
 // Tripay webhook (no auth, verified by signature)
 Route::post('/tripay/callback', TripayCallbackController::class)->name('tripay.callback');
