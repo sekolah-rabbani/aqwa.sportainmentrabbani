@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('aq_mst_payment_methods')) {
+            return;
+        }
+
         Schema::create('aq_mst_payment_methods', function (Blueprint $table) {
             $table->id();
             $table->string('code', 40)->unique();
