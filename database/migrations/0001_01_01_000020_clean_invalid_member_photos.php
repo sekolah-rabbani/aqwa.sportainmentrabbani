@@ -4,66 +4,41 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Bersihkan kolom foto member yang tidak valid.
+ * Bersihkan kolom foto member yang menunjuk ke file tanda tangan.
  *
  * Pernah terjadi kolom member_photo_path terisi path tanda tangan, sehingga
  * admin menampilkan tanda tangan sebagai "foto member" dan presensi
  * menampilkan gambar yang salah.
  *
- * Aturan: kalau member_photo_path sama dengan signature_path, atau filenya
- * tidak ada di disk, kosongkan supaya admin mengambil foto ulang.
+ * Sengaja HANYA menghapus baris yang path fotonya identik dengan path tanda
+ * tangan. Pengecekan "file tidak ada" tidak dipakai karena foto member
+ * disimpan di folder project sportainment, bukan di project ini — kalau
+ * dicek dari sini, semua foto yang valid akan dianggap hilang dan terhapus.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        $roots = [
-            public_path(),
-            storage_path('app/public'),
-        ];
-
         DB::table('aq_users')
-            ->select('id', 'member_photo_path', 'member_photo_url', 'signature_path')
+            ->select('id', 'member_photo_path', 'signature_path')
+            ->whereNotNull('member_photo_path')
+            ->where('member_photo_path', '!=', '')
             ->orderBy('id')
-            ->chunk(200, function ($rows) use ($roots) {
+            ->chunk(200, function ($rows) {
                 foreach ($rows as $row) {
                     $photo = trim((string) $row->member_photo_path);
+                    $signature = trim((string) $row->signature_path);
 
-                    if ($photo === '') {
+                    if ($photo === '' || $signature === '' || $photo !== $signature) {
                         continue;
                     }
 
-                    $invalid = false;
-
-                    // Path foto tidak boleh sama dengan tanda tangan.
-                    if (trim((string) $row->signature_path) === $photo) {
-                        $invalid = true;
-                    }
-
-                    // File harus benar-benar ada.
-                    if (! $invalid) {
-                        $found = false;
-
-                        foreach ($roots as $root) {
-                            if (is_file(rtrim($root, '/\\').'/'.ltrim($photo, '/'))) {
-                                $found = true;
-                                break;
-                            }
-                        }
-
-                        if (! $found) {
-                            $invalid = true;
-                        }
-                    }
-
-                    if ($invalid) {
-                        DB::table('aq_users')->where('id', $row->id)->update([
-                            'member_photo_path' => null,
-                            'member_photo_url' => null,
-                            'member_photo_at' => null,
-                            'documents_completed_at' => null,
-                        ]);
-                    }
+                    DB::table('aq_users')->where('id', $row->id)->update([
+                        'member_photo_path' => null,
+                        'member_photo_url' => null,
+                        'member_photo_at' => null,
+                        'documents_completed_at' => null,
+                    ]);
                 }
             });
     }
