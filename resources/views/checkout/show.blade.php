@@ -307,6 +307,29 @@
     background: var(--paper); font-size: .82rem;
   }
 
+  /* Konfirmasi pembayaran sudah dikirim */
+  .claim-done {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; border-radius: 14px;
+    background: #eaf7ee; box-shadow: inset 0 0 0 1px rgba(28,107,58,.22);
+  }
+  .claim-done-icon {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #1c6b3a; color: #fff;
+  }
+  .claim-done strong { display: block; font-size: .88rem; color: #14512c; }
+  .claim-done p { margin: 4px 0 0; font-size: .8rem; line-height: 1.55; color: #2c6b45; }
+
+  .claim-again { margin-top: 14px; }
+  .claim-again > summary {
+    cursor: pointer; font-size: .8rem; font-weight: 700;
+    color: var(--body); padding: 8px 0; list-style: none;
+  }
+  .claim-again > summary::-webkit-details-marker { display: none; }
+  .claim-again > summary::before { content: "+ "; font-weight: 800; }
+  .claim-again[open] > summary::before { content: "\2212 "; }
+
   /* toast */
   .ord-toast {
     position: fixed; left: 50%; bottom: 28px; z-index: 300;
@@ -599,29 +622,58 @@
         <div class="ord-card">
           <p class="ord-label">Konfirmasi pembayaran</p>
 
-          <form method="POST" action="{{ route('checkout.claim', $order->reference) }}" enctype="multipart/form-data" class="claim-form">
-            @csrf
-
-            <label class="claim-field">
-              <span>Bukti transfer <em>(opsional)</em></span>
-              <input type="file" name="proof" accept="image/*">
-              <p class="claim-hint">
-                <strong>Upload bukti mempercepat verifikasi.</strong> Tanpa bukti, admin akan mengecek mutasi secara manual.
-              </p>
-            </label>
-
-            <label class="claim-field">
-              <span>Catatan untuk admin <em>(opsional)</em></span>
-              <textarea name="note" placeholder="Contoh: transfer dari rekening BCA a.n. Ahmad">{{ $order->admin_note }}</textarea>
-            </label>
-
-            <button class="btn btn-solid btn-block" type="submit">Saya sudah bayar</button>
-          </form>
-
           @if ($order->claimed_paid_at)
-            <div class="proof-preview" style="margin-top:14px;">
-              <span>Konfirmasi dikirim {{ $order->claimed_paid_at->diffForHumans() }}. Menunggu verifikasi admin.</span>
+            <div class="claim-done">
+              <span class="claim-done-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+              </span>
+              <div>
+                <strong>Konfirmasi sudah dikirim</strong>
+                <p>
+                  Dikirim {{ $order->claimed_paid_at->diffForHumans() }}.
+                  Admin akan memverifikasi pembayaranmu, lalu membership aktif otomatis.
+                </p>
+              </div>
             </div>
+
+            <details class="claim-again">
+              <summary>Kirim ulang / ganti bukti transfer</summary>
+
+              <form method="POST" action="{{ route('checkout.claim', $order->reference) }}" enctype="multipart/form-data" class="claim-form" style="margin-top:12px">
+                @csrf
+
+                <label class="claim-field">
+                  <span>Bukti transfer <em>(opsional)</em></span>
+                  <input type="file" name="proof" accept="image/*">
+                </label>
+
+                <label class="claim-field">
+                  <span>Catatan untuk admin <em>(opsional)</em></span>
+                  <textarea name="note" placeholder="Contoh: transfer dari rekening BCA a.n. Ahmad">{{ $order->admin_note }}</textarea>
+                </label>
+
+                <button class="btn btn-solid btn-block" type="submit" data-label="Kirim ulang konfirmasi">Kirim ulang konfirmasi</button>
+              </form>
+            </details>
+          @else
+            <form method="POST" action="{{ route('checkout.claim', $order->reference) }}" enctype="multipart/form-data" class="claim-form">
+              @csrf
+
+              <label class="claim-field">
+                <span>Bukti transfer <em>(opsional)</em></span>
+                <input type="file" name="proof" accept="image/*">
+                <p class="claim-hint">
+                  <strong>Upload bukti mempercepat verifikasi.</strong> Tanpa bukti, admin akan mengecek mutasi secara manual.
+                </p>
+              </label>
+
+              <label class="claim-field">
+                <span>Catatan untuk admin <em>(opsional)</em></span>
+                <textarea name="note" placeholder="Contoh: transfer dari rekening BCA a.n. Ahmad">{{ $order->admin_note }}</textarea>
+              </label>
+
+              <button class="btn btn-solid btn-block" type="submit" data-label="Saya sudah bayar">Saya sudah bayar</button>
+            </form>
           @endif
 
           <div class="ord-help">
