@@ -551,13 +551,42 @@ main > * + * { margin-top: var(--section); }
 }
 
 .fac-head {
-  display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 24px 48px; flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  align-items: end;
+  gap: 24px 48px;
   margin-bottom: clamp(22px, 3vw, 34px);
 }
+.fac-head-main { min-width: 0; }
 .fac-head .section-heading { max-width: 20ch; }
 
-.fac-slider { position: relative; }
+.fac-head-side {
+  display: flex; flex-direction: column; align-items: flex-end;
+  gap: 16px; min-width: 0; text-align: right;
+}
+.fac-head-side .section-sub { max-width: 40ch; }
+
+.fac-tools {
+  display: flex; align-items: center; gap: 14px;
+}
+.fac-count {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  font-size: .82rem; font-weight: 600; color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.fac-count b {
+  font-size: 1.05rem; font-weight: 700; color: var(--ink);
+  letter-spacing: -.01em;
+}
+.fac-count-sep { opacity: .45; }
+
+.fac-nav { display: flex; align-items: center; gap: 8px; }
+
+.fac-slider {
+  --fac-gap: 14px;
+  --fac-per: 3;
+  position: relative;
+}
 
 .fac-viewport {
   overflow: hidden;
@@ -570,20 +599,98 @@ main > * + * { margin-top: var(--section); }
 
 .fac-track {
   display: flex;
-  gap: 14px;
+  gap: var(--fac-gap);
   transition: transform .7s var(--ease);
   will-change: transform;
+  cursor: grab;
+  touch-action: pan-y;
 }
 
 .fac-slide {
   position: relative;
-  flex: 0 0 calc((100% - 28px) / 3);
+  flex: 0 0 calc((100% - (var(--fac-per) - 1) * var(--fac-gap)) / var(--fac-per));
+  min-width: 0;
   margin: 0;
   aspect-ratio: 4 / 3;
+  max-height: min(70vh, 560px);
   border-radius: var(--r-inner);
   overflow: hidden;
   background: #0d0c28;
+  transition: transform .7s var(--ease), opacity .5s ease, box-shadow .5s ease;
 }
+.fac-slide.is-active { box-shadow: 0 22px 54px rgba(10, 9, 34, .26); }
+.fac-slide.is-far { pointer-events: none; }
+
+/* Coverflow (layar lebar): kartu aktif tampil besar dan sedikit ke kiri,
+   kartu lain mengecil + blur di belakangnya. Posisi tiap slide diatur JS
+   lewat --fac-x / --fac-scale. */
+.fac-slider.is-coverflow .fac-viewport {
+  position: relative;
+  aspect-ratio: 2.4 / 1;
+  max-height: min(74vh, 560px);
+  background:
+    radial-gradient(120% 100% at 50% 0%, #1b1a45 0%, #111030 55%, #0a0922 100%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* Fade tepi kiri/kanan supaya kartu yang terpotong menyatu dengan latar. */
+.fac-slider.is-coverflow .fac-viewport::before,
+.fac-slider.is-coverflow .fac-viewport::after {
+  content: "";
+  position: absolute; top: 0; bottom: 0; z-index: 200;
+  width: clamp(70px, 12%, 150px);
+  pointer-events: none;
+}
+.fac-slider.is-coverflow .fac-viewport::before {
+  left: 0;
+  background: linear-gradient(90deg, #0a0922 0%, rgba(10, 9, 34, .85) 35%, rgba(10, 9, 34, 0) 100%);
+}
+.fac-slider.is-coverflow .fac-viewport::after {
+  right: 0;
+  background: linear-gradient(270deg, #0a0922 0%, rgba(10, 9, 34, .85) 35%, rgba(10, 9, 34, 0) 100%);
+}
+.fac-slider.is-coverflow .fac-track {
+  position: relative;
+  display: block;
+  height: 100%;
+  gap: 0;
+  transform: none !important;
+  transition: none;
+  cursor: grab;
+}
+.fac-slider.is-coverflow .fac-slide {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 46%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 100%;
+  flex: none;
+  transform: translateX(var(--fac-x, 0px)) scale(var(--fac-scale, 1));
+  transform-origin: center center;
+  transition: transform .7s var(--ease), opacity .5s ease,
+              box-shadow .5s ease, filter .5s ease;
+  box-shadow: 0 10px 26px rgba(10, 9, 34, .14);
+  filter: blur(16px) saturate(.75) brightness(.62);
+  opacity: .55;
+  cursor: pointer;
+}
+.fac-slider.is-coverflow .fac-slide.is-active {
+  filter: none;
+  opacity: 1;
+  box-shadow: 0 26px 64px rgba(10, 9, 34, .34);
+  cursor: default;
+}
+.fac-slider.is-coverflow .fac-slide.is-far {
+  opacity: 0;
+  pointer-events: none;
+}
+.fac-slider.is-coverflow .fac-cap { left: 22px; right: 22px; bottom: 20px; }
+.fac-slider.is-coverflow .fac-cap-text { font-size: .95rem; }
+.fac-slider.is-coverflow .fac-cap-tag { font-size: .66rem; padding: 5px 12px; }
+.fac-slider.is-coverflow .fac-slide:not(.is-active) .fac-cap { opacity: 0; }
+.fac-slider.is-coverflow .fac-slide:not(.is-active) .fac-zoom-icon { display: none; }
 .fac-zoom {
   display: block; width: 100%; height: 100%;
   padding: 0; border: 0; cursor: zoom-in;
@@ -593,6 +700,7 @@ main > * + * { margin-top: var(--section); }
   width: 100%; height: 100%;
   object-fit: cover;
   transition: transform .9s var(--ease);
+  -webkit-user-drag: none;
 }
 .fac-zoom-icon {
   position: absolute; top: 12px; right: 12px; z-index: 3;
@@ -613,16 +721,14 @@ main > * + * { margin-top: var(--section); }
 .fac-slide::after {
   content: "";
   position: absolute; inset: 0;
-  background: linear-gradient(0deg, rgba(10, 9, 34, .82) 0%, rgba(10, 9, 34, .1) 52%, transparent 100%);
+  background: linear-gradient(0deg, rgba(10, 9, 34, .88) 0%, rgba(10, 9, 34, .28) 46%, transparent 78%);
   pointer-events: none;
-}
-@media (hover: hover) {
-  .fac-slide:hover img { transform: scale(1.05); }
 }
 
 .fac-cap {
   position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 2;
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; flex-direction: column; gap: 5px;
+  pointer-events: none;
 }
 .fac-cap-tag {
   align-self: flex-start;
@@ -632,34 +738,37 @@ main > * + * { margin-top: var(--section); }
 }
 .fac-cap-text {
   font-size: .86rem; font-weight: 600; line-height: 1.35; color: #fff;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .fac-arrow {
-  position: absolute; top: 50%; z-index: 4;
   display: inline-flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; border-radius: 50%;
   color: var(--ink); background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 10, 10, .08), 0 6px 20px rgba(10, 10, 10, .16);
-  transform: translateY(-50%);
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, .1), 0 4px 14px rgba(10, 10, 10, .1);
   transition: background-color .25s ease, color .25s ease, transform .3s var(--ease), opacity .25s ease;
 }
-.fac-prev { left: -14px; }
-.fac-next { right: -14px; }
-.fac-arrow[disabled] { opacity: 0; pointer-events: none; }
+.fac-arrow[disabled] { opacity: .32; pointer-events: none; }
 @media (hover: hover) {
-  .fac-arrow:hover { background: var(--navy); color: #fff; }
+  .fac-arrow:hover { background: var(--navy); color: #fff; transform: translateY(-1px); }
 }
 
 .fac-dots {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   margin-top: 18px;
+  flex-wrap: wrap;
 }
 .fac-dot {
-  width: 8px; height: 8px; border-radius: 999px; padding: 0;
-  background: rgba(10, 10, 10, .18);
-  transition: width .4s var(--ease), background-color .3s ease;
+  width: 18px; height: 3px; border-radius: 999px; padding: 0;
+  background: rgba(10, 10, 10, .16);
+  transition: width .45s var(--ease), background-color .3s ease;
 }
-.fac-dot.is-active { width: 26px; background: var(--navy); }
+.fac-dot.is-active { width: 34px; background: var(--navy); }
+@media (hover: hover) {
+  .fac-dot:hover { background: rgba(10, 10, 10, .4); }
+  .fac-dot.is-active:hover { background: var(--navy); }
+}
 
 .fac-chips {
   display: flex; flex-wrap: wrap; gap: 8px;
@@ -1146,7 +1255,8 @@ main > * + * { margin-top: var(--section); }
 }
 
 @media (max-width: 1024px) {
-  .fac-slide { flex: 0 0 calc((100% - 14px) / 2); }
+  .fac-slider { --fac-per: 2; }
+  .fac-head { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 20px 32px; }
 }
 
 @media (max-width: 900px) {
@@ -1226,11 +1336,17 @@ main > * + * { margin-top: var(--section); }
   .section-sub { font-size: .92rem; }
 
   .fac { padding: 24px; }
-  .fac-slide { flex: 0 0 86%; }
-  .fac-arrow { width: 36px; height: 36px; }
-  .fac-prev { left: 6px; }
-  .fac-next { right: 6px; }
+  .fac-slider { --fac-per: 1; --fac-gap: 12px; }
+  .fac-head { grid-template-columns: 1fr; gap: 16px; }
+  .fac-head .section-heading { max-width: none; font-size: 1.7rem; }
+  .fac-head-side { align-items: flex-start; text-align: left; gap: 14px; }
+  .fac-tools { width: 100%; justify-content: space-between; }
+  .fac-arrow { width: 38px; height: 38px; }
+  .fac-cap { left: 14px; right: 14px; bottom: 12px; }
   .fac-cap-text { font-size: .8rem; }
+  .fac-dots { margin-top: 14px; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+  .fac-dot { width: 10px; height: 3px; flex: 0 0 auto; }
+  .fac-dot.is-active { width: 20px; }
 
   .program-grid { grid-template-columns: 1fr; }
   .program-card { padding: 24px; }
@@ -1251,7 +1367,9 @@ main > * + * { margin-top: var(--section); }
 
 @media (max-width: 380px) {
   .hero-title { font-size: 1.85rem; }
-  .fac-slide { flex: 0 0 92%; }
+  .fac { padding: 18px; }
+  .fac-slider { --fac-gap: 10px; }
+  .fac-cap-tag { font-size: .58rem; padding: 3px 8px; }
 }
 
 /* ---------- reduced motion ---------- */

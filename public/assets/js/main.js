@@ -216,82 +216,241 @@
   var facDots = document.getElementById('facDots');
   var facPrev = document.getElementById('facPrev');
   var facNext = document.getElementById('facNext');
+  var facSlider = document.getElementById('facSlider');
+  var facCurrent = document.getElementById('facCurrent');
 
   if (facTrack && facDots) {
     var facSlides = Array.prototype.slice.call(facTrack.querySelectorAll('.fac-slide'));
     var facIndex = 0;
+    var facDotEls = [];
 
+    // Coverflow hanya dipakai kalau layar cukup lebar untuk menampung
+    // slide besar + kartu bertumpuk di kiri/kanan.
+    var FAC_COVERFLOW_MIN = 1200;
+
+    function facIsCoverflow() {
+      return window.innerWidth >= FAC_COVERFLOW_MIN;
+    }
+
+    // Jumlah slide per layar dibaca dari CSS (--fac-per) supaya breakpoint
+    // hanya didefinisikan sekali di stylesheet.
     function facPerView() {
-      if (window.matchMedia('(max-width: 767px)').matches) return 1;
-      if (window.matchMedia('(max-width: 1024px)').matches) return 2;
-      return 3;
+      var raw = window.getComputedStyle(facSlider).getPropertyValue('--fac-per');
+      var n = parseInt(raw, 10);
+      return isNaN(n) || n < 1 ? 1 : n;
     }
 
     function facMaxIndex() {
+      // Coverflow menampilkan kartu melingkar, jadi semua slide bisa jadi aktif.
+      if (facIsCoverflow()) return Math.max(0, facSlides.length - 1);
       return Math.max(0, facSlides.length - facPerView());
     }
 
-    // build dots
-    facSlides.forEach(function (slide, i) {
-      var dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'fac-dot' + (i === 0 ? ' is-active' : '');
-      dot.setAttribute('role', 'tab');
-      dot.setAttribute('aria-label', 'Foto ' + (i + 1));
-      dot.addEventListener('click', function () { facGo(i); });
-      facDots.appendChild(dot);
-    });
-    var facDotEls = Array.prototype.slice.call(facDots.querySelectorAll('.fac-dot'));
+    function facPad(n) {
+      return n < 10 ? '0' + n : String(n);
+    }
 
-    function facGo(index) {
-      var max = facMaxIndex();
-      facIndex = Math.min(Math.max(index, 0), max);
+    function facBuildDots() {
+      facDots.innerHTML = '';
+      facDotEls = [];
 
+      var total = facMaxIndex() + 1;
+
+      for (var i = 0; i < total; i++) {
+        var dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'fac-dot';
+        dot.setAttribute('aria-label', 'Ke foto ' + (i + 1));
+        dot.dataset.index = String(i);
+        dot.addEventListener('click', function () {
+          facGo(parseInt(this.dataset.index, 10));
+        });
+        facDots.appendChild(dot);
+        facDotEls.push(dot);
+      }
+    }
+
+    // Posisi kartu pada mode coverflow: kartu aktif digeser sedikit ke kiri,
+    // kartu lain mengecil dan blur di belakangnya. Jarak dihitung melingkar
+    // supaya kartu selalu ada di kedua sisi (termasuk di slide pertama/akhir).
+    function facLayoutCoverflow() {
+      var n = facSlides.length;
+      var step = 0.54;      // jarak antar kartu (fraksi lebar slide)
+      var shrink = 0.30;    // pengurangan skala per langkah
+      var baseShift = -18;  // kartu aktif tidak pas di tengah, agak ke kiri (%)
+      var maxDist = 2;
+
+      facSlides.forEach(function (slide, i) {
+        var d = i - facIndex;
+
+        if (n > 1) {
+          if (d > n / 2) d -= n;
+          if (d < -n / 2) d += n;
+        }
+
+        var dist = Math.abs(d);
+        var scale = Math.max(0.5, 1 - dist * shrink);
+        var x = baseShift + d * step * 100;
+
+        slide.style.setProperty('--fac-x', x + '%');
+        slide.style.setProperty('--fac-scale', String(scale));
+        slide.style.zIndex = String(100 - dist);
+        slide.classList.toggle('is-active', d === 0);
+        slide.classList.toggle('is-far', dist > maxDist);
+        slide.setAttribute('aria-hidden', d === 0 ? 'false' : 'true');
+        slide.dataset.facIndex = String(i);
+      });
+    }
+
+    function facLayoutTrack() {
       var slide = facSlides[0];
       if (!slide) return;
+
       var gap = parseFloat(window.getComputedStyle(facTrack).columnGap || 14) || 14;
       var step = slide.getBoundingClientRect().width + gap;
 
       facTrack.style.transform = 'translate3d(' + (-facIndex * step) + 'px, 0, 0)';
 
+      facSlides.forEach(function (s, i) {
+        // Bersihkan sisa gaya coverflow supaya kartu kembali ke ukuran penuh.
+        s.style.removeProperty('--fac-x');
+        s.style.removeProperty('--fac-scale');
+        s.style.opacity = '';
+        s.style.zIndex = '';
+        s.classList.toggle('is-active', i === facIndex);
+        s.classList.remove('is-far');
+        s.removeAttribute('aria-hidden');
+      });
+    }
+
+    function facGo(index) {
+      var max = facMaxIndex();
+      facIndex = Math.min(Math.max(index, 0), max);
+
+      var coverflow = facIsCoverflow();
+      facSlider.classList.toggle('is-coverflow', coverflow);
+
+      if (coverflow) {
+        facLayoutCoverflow();
+      } else {
+        facLayoutTrack();
+      }
+
       facDotEls.forEach(function (dot, i) {
         var on = i === facIndex;
         dot.classList.toggle('is-active', on);
-        dot.setAttribute('aria-selected', String(on));
+        if (on) {
+          dot.setAttribute('aria-current', 'true');
+        } else {
+          dot.removeAttribute('aria-current');
+        }
       });
 
+      if (facCurrent) facCurrent.textContent = facPad(facIndex + 1);
       if (facPrev) facPrev.disabled = facIndex <= 0;
       if (facNext) facNext.disabled = facIndex >= max;
     }
 
+    facBuildDots();
+
     if (facPrev) facPrev.addEventListener('click', function () { facGo(facIndex - 1); });
     if (facNext) facNext.addEventListener('click', function () { facGo(facIndex + 1); });
 
-    // swipe on touch devices
-    var touchStartX = null;
-    facTrack.addEventListener('touchstart', function (e) {
-      touchStartX = e.touches[0].clientX;
-    }, { passive: true });
-    facTrack.addEventListener('touchend', function (e) {
-      if (touchStartX === null) return;
-      var dx = e.changedTouches[0].clientX - touchStartX;
-      if (Math.abs(dx) > 40) facGo(facIndex + (dx < 0 ? 1 : -1));
-      touchStartX = null;
-    }, { passive: true });
+    // Geser dengan pointer (mouse & sentuh) — satu implementasi untuk keduanya.
+    var dragStartX = null;
+    var dragDelta = 0;
+    var dragging = false;
+    var suppressClick = false;
 
-    // keyboard: panah kiri/kanan saat fokus ada di dalam slider
-    var facSlider = document.getElementById('facSlider');
+    facTrack.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragStartX = e.clientX;
+      dragDelta = 0;
+      dragging = true;
+      if (!facIsCoverflow()) facTrack.style.transition = 'none';
+    });
+
+    facTrack.addEventListener('pointermove', function (e) {
+      if (!dragging || dragStartX === null) return;
+      dragDelta = e.clientX - dragStartX;
+      if (Math.abs(dragDelta) > 6) facTrack.style.cursor = 'grabbing';
+    });
+
+    function facEndDrag() {
+      if (!dragging) return;
+      dragging = false;
+      facTrack.style.transition = '';
+      facTrack.style.cursor = '';
+
+      var threshold = Math.max(40, facTrack.clientWidth * 0.08);
+      var moved = Math.abs(dragDelta) > 6;
+      suppressClick = moved;
+
+      if (Math.abs(dragDelta) > threshold) {
+        facGo(facIndex + (dragDelta < 0 ? 1 : -1));
+      } else {
+        facGo(facIndex);
+      }
+
+      dragStartX = null;
+      dragDelta = 0;
+    }
+
+    facTrack.addEventListener('pointerup', facEndDrag);
+    facTrack.addEventListener('pointercancel', facEndDrag);
+    facTrack.addEventListener('pointerleave', facEndDrag);
+
+    // Coverflow: klik kartu di belakang untuk menjadikannya aktif.
+    facTrack.addEventListener('click', function (e) {
+      if (suppressClick) {
+        suppressClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      if (!facIsCoverflow()) return;
+
+      var slide = e.target.closest ? e.target.closest('.fac-slide') : null;
+      if (!slide || slide.classList.contains('is-active')) return;
+
+      var idx = parseInt(slide.dataset.facIndex, 10);
+      if (isNaN(idx)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      facGo(idx);
+    }, true);
+
+    // Keyboard: panah kiri/kanan saat fokus ada di dalam slider.
     if (facSlider) {
       facSlider.addEventListener('keydown', function (e) {
         if (e.key === 'ArrowRight') { e.preventDefault(); facGo(facIndex + 1); }
         if (e.key === 'ArrowLeft') { e.preventDefault(); facGo(facIndex - 1); }
+        if (e.key === 'Home') { e.preventDefault(); facGo(0); }
+        if (e.key === 'End') { e.preventDefault(); facGo(facMaxIndex()); }
       });
     }
 
     var facResizeTimer = null;
+    var facLastPer = facPerView();
+    var facLastCoverflow = facIsCoverflow();
+
     window.addEventListener('resize', function () {
       window.clearTimeout(facResizeTimer);
-      facResizeTimer = window.setTimeout(function () { facGo(facIndex); }, 120);
+      facResizeTimer = window.setTimeout(function () {
+        var per = facPerView();
+        var coverflow = facIsCoverflow();
+
+        // Jumlah titik berubah saat breakpoint berganti.
+        if (per !== facLastPer || coverflow !== facLastCoverflow) {
+          facLastPer = per;
+          facLastCoverflow = coverflow;
+          facBuildDots();
+        }
+
+        facGo(facIndex);
+      }, 120);
     });
 
     facGo(0);
