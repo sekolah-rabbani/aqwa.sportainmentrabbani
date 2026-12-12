@@ -1734,8 +1734,10 @@
             : 'Tiket berlaku pada tanggal di atas saja. Kalau tidak datang, tiket hangus.';
         }
 
-        // Kalau gym sudah tutup hari ini, paket visit tidak bisa dibeli sama sekali.
-        var closedNow = hours && toMinutes(hours.close) !== null
+        // Kalau gym sudah tutup hari ini dan tiketnya berlaku hari ini juga,
+        // paket visit tidak bisa dibeli sama sekali. Kalau jadwal paritas
+        // menggeser tiket ke besok, pembelian tetap boleh.
+        var closedNow = isToday && hours && toMinutes(hours.close) !== null
           && serverMinutes() >= toMinutes(hours.close);
 
         if (closedNow) {
