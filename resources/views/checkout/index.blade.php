@@ -1346,7 +1346,7 @@
         Kode unik 1&ndash;3 digit ditambahkan ke total agar pembayaranmu mudah diverifikasi.
       </p>
 
-      <button class="btn btn-solid btn-block" type="submit">Buat Pesanan</button>
+      <button class="btn btn-solid btn-block" type="submit" data-label="Buat Pesanan">Buat Pesanan</button>
 
       <p class="co-help">
         Ada kendala? <a href="https://wa.me/{{ config('aqwa.whatsapp') }}?text={{ urlencode('Halo AQWA, saya butuh bantuan saat checkout membership.') }}" target="_blank" rel="noopener">Chat admin</a>
@@ -1370,25 +1370,47 @@
   // Jam operasional per hari (0 = Senin ... 6 = Minggu), dikirim dari server.
   var operatingHours = @json($operatingHoursJson ?? []);
 
+  // Waktu server (Asia/Jakarta). Jangan pakai jam browser: bisa beda zona waktu
+  // dan membuat tanggal kunjungan meleset ke lusa.
+  var serverNow = @json($serverNowJson ?? null);
+
+  function serverDate() {
+    if (serverNow && serverNow.date) {
+      var p = serverNow.date.split('-');
+      return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    }
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
+  function serverMinutes() {
+    if (serverNow && typeof serverNow.minutes === 'number') return serverNow.minutes;
+    var n = new Date();
+    return n.getHours() * 60 + n.getMinutes();
+  }
+
+  function toMinutes(hhmm) {
+    if (!hhmm) return null;
+    var p = String(hhmm).split(':');
+    return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+  }
+
   /**
    * Hitung sisa waktu sebelum tutup untuk jam operasional hari ini.
    */
   function remainingLabelFor(hours) {
     if (!hours || !hours.open || !hours.close) return 'Jadwal belum diatur.';
 
-    var now = new Date();
-    var parts = hours.close.split(':');
-    var close = new Date();
-    close.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+    var nowMins = serverMinutes();
+    var closeMins = toMinutes(hours.close);
+    var openMins = toMinutes(hours.open);
 
-    var openParts = hours.open.split(':');
-    var open = new Date();
-    open.setHours(parseInt(openParts[0], 10), parseInt(openParts[1], 10), 0, 0);
+    if (closeMins === null) return 'Jadwal belum diatur.';
+    if (nowMins >= closeMins) return 'Jam operasional hari ini sudah tutup.';
+    if (openMins !== null && nowMins < openMins) return 'Gym buka pukul ' + hours.open + '.';
 
-    if (now >= close) return 'Jam operasional hari ini sudah tutup.';
-    if (now < open) return 'Gym buka pukul ' + hours.open + '.';
-
-    var mins = Math.max(0, Math.round((close - now) / 60000));
+    var mins = Math.max(0, closeMins - nowMins);
     var h = Math.floor(mins / 60);
     var m = mins % 60;
     var parts2 = [];
@@ -1646,18 +1668,20 @@
         var parity = g === 'ikhwan' ? 'odd' : (g === 'akhwat' ? 'even' : null);
 
         // Tanggal visit = hari ini, atau besok kalau jadwal gender tidak cocok.
-        var d = new Date();
-        d.setHours(0, 0, 0, 0);
+        // Maksimal bergeser satu hari — tidak pernah lusa.
+        var d = serverDate();
 
         if (parity) {
-          for (var i = 0; i < 3; i++) {
-            var day = d.getDate();
-            if ((parity === 'odd' && day % 2 === 1) || (parity === 'even' && day % 2 === 0)) break;
-            d.setDate(day + 1);
+          var todayDay = d.getDate();
+          var todayOk = (parity === 'odd' && todayDay % 2 === 1)
+            || (parity === 'even' && todayDay % 2 === 0);
+
+          if (!todayOk) {
+            d.setDate(todayDay + 1);
           }
         }
 
-        var isToday = d.toDateString() === new Date().toDateString();
+        var isToday = d.getTime() === serverDate().getTime();
         var dayLabel = isToday ? 'hari ini' : 'besok';
 
         if (visitDateText) {
@@ -1708,6 +1732,40 @@
           visitHint.textContent = isToday
             ? 'Tiket berlaku hari ini saja. Datang sebelum gym tutup, kalau tidak tiket hangus.'
             : 'Tiket berlaku pada tanggal di atas saja. Kalau tidak datang, tiket hangus.';
+        }
+
+        // Kalau gym sudah tutup hari ini, paket visit tidak bisa dibeli sama sekali.
+        var closedNow = hours && toMinutes(hours.close) !== null
+          && serverMinutes() >= toMinutes(hours.close);
+
+        if (closedNow) {
+          if (visitAlertText) {
+            visitAlertText.innerHTML = '<strong>Jam operasional hari ini sudah tutup (' + hours.close + ').</strong> ' +
+              'Tiket Per Visit hanya berlaku pada hari pembelian, jadi tiket yang dibeli sekarang ' +
+              'langsung hangus. Pilih paket membership, atau kembali lagi besok.';
+          }
+
+          if (visitHint) {
+            visitHint.textContent = 'Paket Per Visit tidak tersedia karena gym sudah tutup hari ini.';
+          }
+        }
+
+        if (visitCard) {
+          visitCard.dataset.closed = closedNow ? '1' : '0';
+        }
+
+        // Nonaktifkan tombol submit kalau paket visit dipilih saat gym tutup.
+        var submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+          if (closedNow) {
+            submitBtn.disabled = true;
+            submitBtn.dataset.blocked = '1';
+            submitBtn.textContent = 'Gym sudah tutup — pilih paket membership';
+          } else if (submitBtn.dataset.blocked === '1') {
+            submitBtn.disabled = false;
+            delete submitBtn.dataset.blocked;
+            submitBtn.textContent = submitBtn.dataset.label || 'Lanjut ke pembayaran';
+          }
         }
       }
     }

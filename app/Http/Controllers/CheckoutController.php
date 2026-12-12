@@ -91,7 +91,32 @@ class CheckoutController extends Controller
                 'discount_percent' => $p->discount_percent,
             ])->values(),
             'operatingHoursJson' => $this->operatingHoursByDay(),
+
+            // Waktu server (Asia/Jakarta) supaya JS tidak memakai jam browser
+            // yang bisa beda zona waktu dan menggeser tanggal kunjungan.
+            'serverNowJson' => [
+                'iso' => now('Asia/Jakarta')->toIso8601String(),
+                'date' => now('Asia/Jakarta')->toDateString(),
+                'day' => (int) now('Asia/Jakarta')->day,
+                'minutes' => (int) now('Asia/Jakarta')->format('G') * 60 + (int) now('Asia/Jakarta')->format('i'),
+                'closed_today' => $this->isClosedToday(),
+            ],
         ]);
+    }
+
+    /**
+     * Apakah gym sudah tutup hari ini (atau tidak buka sama sekali)?
+     */
+    protected function isClosedToday(): bool
+    {
+        $hours = app(\App\Services\OperatingHoursService::class);
+        $info = $hours->forDate();
+
+        if ($info['close'] === null) {
+            return true;
+        }
+
+        return $hours->now()->gte($info['close']);
     }
 
     /**
@@ -250,9 +275,30 @@ class CheckoutController extends Controller
                     ? $visitDate->day % 2 === 1
                     : $visitDate->day % 2 === 0;
 
+                // Maksimal bergeser satu hari (besok), tidak pernah lusa.
                 if (! $isValid) {
                     $visitDate->addDay();
                 }
+            }
+
+            // Tiket visit hanya berguna kalau gym masih buka. Kalau hari ini
+            // sudah lewat jam tutup, jangan biarkan user membeli tiket yang
+            // langsung hangus.
+            $hours = app(\App\Services\OperatingHoursService::class);
+            $info = $hours->forDate();
+
+            if ($info['close'] === null) {
+                throw ValidationException::withMessages([
+                    'plan' => 'Jadwal operasional belum diatur. Hubungi admin AQWA.',
+                ]);
+            }
+
+            if ($hours->now()->gte($info['close'])) {
+                throw ValidationException::withMessages([
+                    'plan' => 'Jam operasional hari ini sudah tutup ('.$info['closes_at'].'). '
+                        .'Tiket Per Visit hanya berlaku pada hari pembelian, jadi tidak bisa dibeli sekarang. '
+                        .'Silakan pilih paket membership, atau kembali besok.',
+                ]);
             }
 
             $data['visit_date'] = $visitDate->toDateString();
