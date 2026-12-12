@@ -52,9 +52,38 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 | `public/assets/img/letterhead-aqwa.jpg` | Diganti versi HD (1240×1754) |
 | `public/assets/img/letterhead-lampiran.jpg` (baru) | Latar lampiran HD |
 | `database/migrations/0001_01_01_000020_clean_invalid_member_photos.php` (baru) | Bersihkan `member_photo_path` yang menunjuk file salah |
+| `bootstrap/fix-query-string.php` (baru) | Pertahanan terhadap server yang mengisi `QUERY_STRING` dengan path + query (parameter pertama hilang) |
+| `public/index.php` | Muat `fix-query-string.php` sebelum Laravel membaca request |
 
 > **Wajib:** `letterhead-lampiran.jpg` harus ikut ter-deploy. Kalau tidak,
 > halaman lampiran akan tampil tanpa latar.
+
+### 1.2b Query string hilang (parameter pertama)
+
+Vhost `sportainmentrabbani.id` mengisi `$_SERVER['QUERY_STRING']` dengan
+**path + query**, bukan query saja:
+
+```
+REQUEST_URI  : /admin/aqwa/presensi?q=AQW2612OAI
+QUERY_STRING : //admin/aqwa/presensi?q=AQW2612OAI   <-- salah
+```
+
+PHP mem-parse parameter pertama sebagai `//admin/aqwa/presensi?q`, sehingga
+`$_GET['q']` tidak pernah ada. Akibatnya semua pencarian, filter, dan pagination
+diam-diam tidak berfungsi. Parameter kedua dan seterusnya tetap masuk — itulah
+sebabnya `?x=1&q=AQW2612OAI` justru berhasil.
+
+`bootstrap/fix-query-string.php` membangun ulang `$_GET` dari bagian setelah
+path. Pada server yang normal berkas ini tidak melakukan apa pun, jadi aman
+dipasang di project ini juga (aqwa saat ini tidak terpengaruh, tapi bisa saja
+vhost-nya berubah).
+
+**Cek setelah deploy:**
+
+```bash
+curl -s "https://aqwa.sportainmentrabbani.id/simulator?reference=AAA111" | grep -o 'value="AAA111"'
+# Harus muncul. Kalau kosong, pastikan public/index.php ikut ter-upload.
+```
 
 ---
 
@@ -503,6 +532,8 @@ di `.env`, lalu `php artisan config:cache`.
 | Per Visit tidak bisa dibeli padahal gym buka | Jam operasional di DB salah / `close_time` kosong | Cek `aq_mst_operating_hours` |
 | Per Visit ditolak "jam operasional sudah tutup" | Memang sudah lewat jam tutup dan tiket berlaku hari ini | Bukan bug — pilih membership atau kembali besok |
 | Tombol "Saya sudah bayar" tidak bereaksi | Cache view lama | `php artisan view:clear` |
+| **Semua** pencarian / filter / pagination kosong | `QUERY_STRING` berisi path + query | Lihat bagian **1.2b** — pastikan `bootstrap/fix-query-string.php` dan `public/index.php` ter-upload |
+| `?q=AAA` gagal tapi `?x=1&q=AAA` berhasil | Gejala khas bug `QUERY_STRING` di atas | Lihat bagian **1.2b** |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
