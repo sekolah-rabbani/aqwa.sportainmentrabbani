@@ -281,9 +281,9 @@ class CheckoutController extends Controller
                 }
             }
 
-            // Tiket visit hanya berguna kalau gym masih buka. Kalau hari ini
-            // sudah lewat jam tutup, jangan biarkan user membeli tiket yang
-            // langsung hangus.
+            // Tiket visit hanya berguna kalau gym masih buka. Kalau tanggal
+            // kunjungannya hari ini dan jam tutup sudah lewat, jangan biarkan
+            // user membeli tiket yang langsung hangus.
             $hours = app(\App\Services\OperatingHoursService::class);
             $info = $hours->forDate();
 
@@ -293,7 +293,7 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            if ($hours->now()->gte($info['close'])) {
+            if ($visitDate->isToday() && $hours->now()->gte($info['close'])) {
                 throw ValidationException::withMessages([
                     'plan' => 'Jam operasional hari ini sudah tutup ('.$info['closes_at'].'). '
                         .'Tiket Per Visit hanya berlaku pada hari pembelian, jadi tidak bisa dibeli sekarang. '
