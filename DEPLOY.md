@@ -309,8 +309,10 @@ Folder yang **harus writable**:
 
 ### 6.2 Migrasi lama yang tabelnya sudah ada
 
-Migrasi berikut **tidak punya guard** `hasTable`, jadi akan error
-`Table already exists` kalau tabelnya sudah dibuat manual / oleh project lain:
+**Sudah diperbaiki di rilis ini.** Migrasi berikut sebelumnya tidak punya guard
+`hasTable` sehingga error `Table already exists` kalau tabelnya sudah dibuat
+manual / oleh project lain. Sekarang semuanya dibungkus `hasTable`/`hasColumn`
+dan aman dijalankan berulang:
 
 | Migrasi | Tabel |
 |---|---|
@@ -319,12 +321,13 @@ Migrasi berikut **tidak punya guard** `hasTable`, jadi akan error
 | `0001_01_01_000004_add_member_profile_fields` | `aq_email_logs` + kolom profil |
 | `0001_01_01_000005_add_manual_payment_fields` | kolom pembayaran manual |
 | `0001_01_01_000006_create_aq_vouchers_table` | `aq_mst_vouchers` |
+
+Masih tanpa guard (kalau tabelnya sudah ada, tandai manual seperti di 6.4):
+
+| Migrasi | Tabel |
+|---|---|
 | `0001_01_01_000010_create_aq_mst_payment_methods_table` | `aq_mst_payment_methods` |
 | `0001_01_01_000011_add_logo_to_aq_mst_payment_methods` | kolom `logo` |
-
-Migrasi `000007`, `000009`, `000014`, `000017` juga tanpa guard, tapi
-mengubah tabel yang dibuat oleh migrasi di atas — jadi ikut gagal kalau
-yang di atas gagal.
 
 ### 6.3 Peringatan migrasi data
 
@@ -344,11 +347,16 @@ mysqldump -u USER -p u2989710_sportr > ~/backup_aqwa_$(date +%Y%m%d_%H%M).sql
 
 ### 6.4 Kalau `migrate` gagal karena tabel sudah ada
 
-Database ini dipakai bersama sportainment, jadi sebagian tabel mungkin sudah
-ada. Migrasi `0001_01_01_000000` s/d `0001_01_01_000006` **tidak punya guard**
-`hasTable`, sehingga akan error `Table already exists`.
+Database ini dipakai bersama sportainment, jadi sebagian tabel sudah ada
+sebelum project ini di-deploy.
 
-**Solusi:** tandai migrasi lama sebagai sudah jalan tanpa mengeksekusi:
+**Sejak rilis ini, migrasi `0001_01_01_000000` s/d `0001_01_01_000006` sudah
+dibungkus guard `hasTable` / `hasColumn`**, jadi `php artisan migrate --force`
+aman dijalankan di database yang sudah terisi. Tidak ada langkah manual yang
+diperlukan.
+
+Kalau masih muncul `Table already exists` dari migrasi lain, tandai migrasi
+tersebut sebagai sudah jalan tanpa mengeksekusi:
 
 ```bash
 php artisan tinker
@@ -356,11 +364,6 @@ php artisan tinker
 
 ```php
 DB::table('migrations')->insert([
-    ['migration' => '0001_01_01_000000_create_aq_users_table', 'batch' => 1],
-    ['migration' => '0001_01_01_000003_create_aq_gym_tables', 'batch' => 1],
-    ['migration' => '0001_01_01_000004_add_member_profile_fields', 'batch' => 1],
-    ['migration' => '0001_01_01_000005_add_manual_payment_fields', 'batch' => 1],
-    ['migration' => '0001_01_01_000006_create_aq_vouchers_table', 'batch' => 1],
     ['migration' => '0001_01_01_000010_create_aq_mst_payment_methods_table', 'batch' => 1],
     ['migration' => '0001_01_01_000011_add_logo_to_aq_mst_payment_methods', 'batch' => 1],
 ]);
