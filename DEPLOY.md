@@ -373,16 +373,22 @@ Lalu jalankan `php artisan migrate --force` lagi.
 
 ### 6.5 Migrasi pembersih foto member
 
-Data lama bisa menyimpan `member_photo_path` yang menunjuk ke file tanda tangan
-atau file yang sudah tidak ada, sehingga presensi admin menampilkan tanda tangan
-sebagai foto member.
+Data lama bisa menyimpan `member_photo_path` yang menunjuk ke file tanda tangan,
+sehingga presensi admin menampilkan tanda tangan sebagai foto member.
 
 ```bash
 php artisan migrate --path=database/migrations/0001_01_01_000020_clean_invalid_member_photos.php --force
 ```
 
-Migrasi hanya mengosongkan path/url/timestamp yang tidak valid. Setelah itu
-admin perlu mengunggah ulang foto member yang terdampak lewat
+Migrasi ini **hanya** mengosongkan baris yang `member_photo_path`-nya identik
+dengan `signature_path`. Foto member yang valid tidak disentuh.
+
+> **Kenapa tidak mengecek keberadaan file?** Foto member disimpan oleh admin
+> sportainment di `public/assets/img/aqwa/members/` milik project
+> **sportainment**, bukan project aqwa. Kalau migrasi mengecek file dari sisi
+> aqwa, semua foto valid akan dianggap hilang lalu terhapus.
+
+Setelah migrasi, admin perlu mengunggah ulang foto member yang terdampak lewat
 `/admin/aqwa/member/{id}` di sportainment.
 
 ---
