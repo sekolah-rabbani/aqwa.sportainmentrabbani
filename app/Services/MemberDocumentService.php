@@ -92,6 +92,8 @@ class MemberDocumentService
         $photoDataUri = $this->imageDataUri($user->member_photo_path, $user->member_photo_url);
         $letterhead = $this->imageDataUri('assets/img/letterhead-aqwa.jpg')
             ?? $this->imageDataUri('assets/img/letterhead-aqwa.png');
+        $letterheadLampiran = $this->imageDataUri('assets/img/letterhead-lampiran.jpg')
+            ?? $this->imageDataUri('assets/img/letterhead-lampiran.png');
 
         return [
             'user' => $user,
@@ -100,6 +102,7 @@ class MemberDocumentService
             'signature' => $signatureDataUri,
             'photo' => $photoDataUri,
             'letterhead' => $letterhead,
+            'letterheadLampiran' => $letterheadLampiran,
             'issuedDate' => $document->issued_date ?? $this->now(),
             'issuedDateLabel' => ($document->issued_date ?? $this->now())->locale('id')->translatedFormat('j F Y'),
             'documentNumber' => $document->document_number,
