@@ -25,6 +25,7 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 
 - `public/assets/fonts/cambria-{regular,bold,italic}.ttf` — 3 file, ~3.3 MB
 - `public/assets/img/letterhead-aqwa.{jpg,png}` — kop surat PDF
+- `public/assets/img/letterhead-lampiran.jpg` — latar halaman lampiran PDF
 - `public/assets/img/qris-statis.png` — QRIS statis
 - `public/assets/img/bank/*` — logo bank
 - `public/assets/js/jsQR.js`, `qr-scanner.js`
@@ -38,6 +39,22 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 | `config/queue.php` | Tabel queue dibetulkan ke `aq_jobs` / `aq_job_batches` / `aq_failed_jobs` (sebelumnya menunjuk tabel milik sportainment) |
 | `app/Support/SharedImage.php` | `otherProjectRoots()` baca `aqwa.sibling_paths`; fallback URL tidak lagi kehilangan prefix `storage/` |
 | `.env.example` | Tambah `AQWA_PUBLIC_URL`, `AQWA_SIBLING_PATH`, `SPORTAINMENT_SIBLING_PATH`, `QRIS_STATIC_*` |
+
+### 1.2 Perbaikan bug produksi (rilis terbaru)
+
+| File | Perbaikan |
+|---|---|
+| `app/Http/Controllers/CheckoutController.php` | Per Visit ditolak kalau tiketnya berlaku hari ini tapi gym sudah tutup; pergeseran paritas maksimal 1 hari (tidak pernah lusa); kirim `serverNowJson` |
+| `resources/views/checkout/index.blade.php` | Hitungan sisa jam pakai waktu server (Asia/Jakarta), bukan jam browser; tombol submit dinonaktifkan saat gym tutup |
+| `resources/views/checkout/show.blade.php` | Tombol "Saya sudah bayar" kini memberi umpan balik: kartu sukses + blok kirim ulang |
+| `resources/views/documents/member-statement.blade.php` | Latar dipasang per halaman (`absolute`) agar tidak bocor ke halaman lampiran; latar INVOICE khusus lampiran |
+| `app/Services/MemberDocumentService.php` | Pakai `letterhead-lampiran.jpg` |
+| `public/assets/img/letterhead-aqwa.jpg` | Diganti versi HD (1240×1754) |
+| `public/assets/img/letterhead-lampiran.jpg` (baru) | Latar lampiran HD |
+| `database/migrations/0001_01_01_000020_clean_invalid_member_photos.php` (baru) | Bersihkan `member_photo_path` yang menunjuk file salah |
+
+> **Wajib:** `letterhead-lampiran.jpg` harus ikut ter-deploy. Kalau tidak,
+> halaman lampiran akan tampil tanpa latar.
 
 ---
 
@@ -288,6 +305,7 @@ Folder yang **harus writable**:
 | `0001_01_01_000017_member_code_not_unique_per_row` | Member code tidak unik per baris |
 | `0001_01_01_000018_backfill_member_documents` | **Backfill** lampiran lama |
 | `0001_01_01_000019_add_image_urls` | Kolom `signature_url`, `member_photo_url` |
+| `0001_01_01_000020_clean_invalid_member_photos` | **Bersihkan foto member tidak valid** (lihat 6.4) |
 
 ### 6.2 Migrasi lama yang tabelnya sudah ada
 
@@ -352,6 +370,20 @@ Lalu jalankan `php artisan migrate --force` lagi.
 
 > Cek dulu mana yang sudah ada:
 > `php artisan migrate:status`
+
+### 6.5 Migrasi pembersih foto member
+
+Data lama bisa menyimpan `member_photo_path` yang menunjuk ke file tanda tangan
+atau file yang sudah tidak ada, sehingga presensi admin menampilkan tanda tangan
+sebagai foto member.
+
+```bash
+php artisan migrate --path=database/migrations/0001_01_01_000020_clean_invalid_member_photos.php --force
+```
+
+Migrasi hanya mengosongkan path/url/timestamp yang tidak valid. Setelah itu
+admin perlu mengunggah ulang foto member yang terdampak lewat
+`/admin/aqwa/member/{id}` di sportainment.
 
 ---
 
@@ -459,6 +491,11 @@ di `.env`, lalu `php artisan config:cache`.
 | Gambar tanda tangan 404 | `public/storage` belum ada | `php artisan storage:link` |
 | Foto member tidak tampil di admin | Path sibling beda | Isi `AQWA_SIBLING_PATH` di `.env` sportainment |
 | `Table 'aq_users' already exists` | Migrasi lama tanpa guard | Lihat bagian **6.4** |
+| Per Visit tidak bisa dibeli padahal gym buka | Jam operasional di DB salah / `close_time` kosong | Cek `aq_mst_operating_hours` |
+| Per Visit ditolak "jam operasional sudah tutup" | Memang sudah lewat jam tutup dan tiket berlaku hari ini | Bukan bug — pilih membership atau kembali besok |
+| Tombol "Saya sudah bayar" tidak bereaksi | Cache view lama | `php artisan view:clear` |
+| Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
+| Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
 | `No application encryption key` | `APP_KEY` kosong | `php artisan key:generate` (atau salin key lama) |
 | Session hilang terus | `storage` tidak writable | `chmod -R ug+rwX storage bootstrap/cache` |
