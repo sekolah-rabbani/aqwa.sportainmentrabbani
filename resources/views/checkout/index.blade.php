@@ -1507,6 +1507,12 @@
   function resolveMethodCode(item) {
     if (!item) return '';
 
+    // Cash selalu memakai kode 'cash', bukan kode bank yang mungkin
+    // terlanjur terpilih di accordion lain.
+    if (item.dataset.type === 'cash') {
+      return item.dataset.methodCode || 'cash';
+    }
+
     if (item.dataset.type === 'bank_transfer') {
       var picked = item.querySelector('input[name="method"]:checked');
       return picked ? picked.value : (item.dataset.methodCode || '');

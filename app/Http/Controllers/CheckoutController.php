@@ -360,8 +360,17 @@ class CheckoutController extends Controller
             $isManual = in_array($data['payment_type'], ['manual', 'qris_static'], true);
             $isCash = $data['payment_type'] === 'cash';
 
-            // metode pembayaran dari database (opsional, untuk tampilan halaman pesanan)
+            // Metode pembayaran dari database (opsional, untuk tampilan halaman pesanan).
+            //
+            // Untuk cash, kode metode HARUS 'cash' — jangan pakai $data['method']
+            // karena input itu bisa berisi kode bank yang terlanjur terpilih di
+            // accordion lain, sehingga pesanan tunai tercatat sebagai transfer.
             $methodCode = $data['payment_method_code'] ?? null;
+
+            if ($isCash) {
+                $methodCode = 'cash';
+            }
+
             $paymentMethod = $methodCode
                 ? PaymentMethod::where('code', $methodCode)->first()
                 : null;
@@ -387,7 +396,7 @@ class CheckoutController extends Controller
                 'fee' => 0,
                 'total' => $total,
                 'status' => 'unpaid',
-                'payment_method' => $data['method'] ?? $methodCode,
+                'payment_method' => $methodCode,
                 'expires_at' => $isCash
                     ? null
                     : now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
