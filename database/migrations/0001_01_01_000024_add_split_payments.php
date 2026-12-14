@@ -64,6 +64,11 @@ return new class extends Migration
 
         // Migrasi data lama: order yang sudah punya paid_amount dibuatkan
         // satu baris pembayaran supaya rincian tetap konsisten.
+        //
+        // Catatan: pada database yang kolomnya sudah ada (mis. hasil import
+        // production), blok Schema::table di atas tidak berjalan sehingga
+        // paid_total tetap 0. Karena itu penghitungan di bawah dilakukan
+        // untuk SEMUA order, bukan hanya yang baru dibuatkan baris.
         $now = now();
 
         DB::table('aq_orders')
@@ -73,34 +78,47 @@ return new class extends Migration
             ->each(function ($order) use ($now) {
                 $exists = DB::table('aq_order_payments')->where('order_id', $order->id)->exists();
 
-                if ($exists) {
-                    return;
+                if (! $exists) {
+                    DB::table('aq_order_payments')->insert([
+                        'order_id' => $order->id,
+                        'method_code' => $order->payment_method,
+                        'method_name' => null,
+                        'payment_type' => $order->payment_type ?: 'manual',
+                        'amount' => (int) $order->paid_amount,
+                        'paid_at' => $order->payment_date ?: ($order->paid_at ? substr((string) $order->paid_at, 0, 10) : null),
+                        'received_by_name' => $order->verified_by_name,
+                        'note' => $order->amount_note,
+                        'proof_path' => $order->proof_path,
+                        'status' => 'paid',
+                        'is_legacy' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
                 }
-
-                DB::table('aq_order_payments')->insert([
-                    'order_id' => $order->id,
-                    'method_code' => $order->payment_method,
-                    'method_name' => null,
-                    'payment_type' => $order->payment_type ?: 'manual',
-                    'amount' => (int) $order->paid_amount,
-                    'paid_at' => $order->payment_date ?: ($order->paid_at ? substr((string) $order->paid_at, 0, 10) : null),
-                    'received_by_name' => $order->verified_by_name,
-                    'note' => $order->amount_note,
-                    'proof_path' => $order->proof_path,
-                    'status' => 'paid',
-                    'is_legacy' => true,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $paidTotal = (int) $order->paid_amount;
-                $total = (int) $order->total;
-
-                DB::table('aq_orders')->where('id', $order->id)->update([
-                    'paid_total' => $paidTotal,
-                    'payment_status' => $paidTotal >= $total ? 'paid' : 'partial',
-                ]);
             });
+
+        // Sinkronkan paid_total & payment_status untuk semua order,
+        // termasuk yang barisnya sudah ada dari proses sebelumnya.
+        DB::table('aq_orders')->orderBy('id')->each(function ($order) {
+            $paid = (int) DB::table('aq_order_payments')
+                ->where('order_id', $order->id)
+                ->where('status', 'paid')
+                ->sum('amount');
+
+            $total = (int) $order->total;
+
+            $status = match (true) {
+                $paid > $total => 'overpaid',
+                $paid === $total && $paid > 0 => 'paid',
+                $paid > 0 => 'partial',
+                default => 'unpaid',
+            };
+
+            DB::table('aq_orders')->where('id', $order->id)->update([
+                'paid_total' => $paid,
+                'payment_status' => $status,
+            ]);
+        });
     }
 
     public function down(): void
