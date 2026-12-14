@@ -723,6 +723,33 @@
         </dl>
       </div>
 
+      @if ($order->orderPayments->count())
+        <div class="ord-card">
+          <p class="ord-label">Pembayaran</p>
+          <dl class="ord-list">
+            @foreach ($order->orderPayments as $pay)
+              <div>
+                <dt>
+                  {{ $pay->method_label }}
+                  @if ($pay->paid_at)
+                    <br><small style="color:var(--muted);font-size:.78rem">{{ $pay->paid_at->translatedFormat('d M Y') }}</small>
+                  @endif
+                </dt>
+                <dd>Rp{{ number_format($pay->amount, 0, ',', '.') }}</dd>
+              </div>
+            @endforeach
+
+            <div class="ord-total"><dt>Sudah dibayar</dt><dd>Rp{{ number_format($order->paid_total, 0, ',', '.') }}</dd></div>
+
+            @if ($order->outstanding > 0)
+              <div style="color:#a33"><dt>Sisa tagihan</dt><dd>Rp{{ number_format($order->outstanding, 0, ',', '.') }}</dd></div>
+            @elseif ($order->overpaid > 0)
+              <div><dt>Kelebihan bayar</dt><dd>Rp{{ number_format($order->overpaid, 0, ',', '.') }}</dd></div>
+            @endif
+          </dl>
+        </div>
+      @endif
+
       <div class="ord-card">
         <p class="ord-label">Status</p>
         <dl class="ord-list">

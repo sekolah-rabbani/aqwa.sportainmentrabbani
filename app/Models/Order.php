@@ -27,6 +27,8 @@ class Order extends Model
         'fee',
         'total',
         'paid_amount',
+        'paid_total',
+        'payment_status',
         'payment_date',
         'amount_note',
         'status',
@@ -61,6 +63,7 @@ class Order extends Model
             'fee' => 'integer',
             'total' => 'integer',
             'paid_amount' => 'integer',
+            'paid_total' => 'integer',
             'payment_date' => 'date',
         ];
     }
@@ -96,6 +99,57 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Rincian pembayaran bertahap (split payment).
+     */
+    public function orderPayments(): HasMany
+    {
+        return $this->hasMany(OrderPayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /**
+     * Total yang sudah dibayar (hanya baris berstatus paid).
+     */
+    public function getPaidTotalAttribute(): int
+    {
+        $stored = (int) ($this->attributes['paid_total'] ?? 0);
+
+        if ($stored > 0) {
+            return $stored;
+        }
+
+        return (int) $this->orderPayments()->where('status', 'paid')->sum('amount');
+    }
+
+    /**
+     * Sisa tagihan yang belum dibayar.
+     */
+    public function getOutstandingAttribute(): int
+    {
+        return max(0, (int) $this->total - $this->paid_total);
+    }
+
+    /**
+     * Kelebihan bayar (kalau ada).
+     */
+    public function getOverpaidAttribute(): int
+    {
+        return max(0, $this->paid_total - (int) $this->total);
+    }
+
+    /**
+     * Status pembayaran: unpaid | partial | paid | overpaid.
+     */
+    public function getPaymentStatusLabelAttribute(): string
+    {
+        return match ($this->payment_status) {
+            'paid' => 'Lunas',
+            'overpaid' => 'Lunas (lebih bayar)',
+            'partial' => 'Sebagian',
+            default => 'Belum dibayar',
+        };
     }
 
     public function getIsPaidAttribute(): bool

@@ -481,7 +481,7 @@ class CheckoutController extends Controller
     {
         abort_unless($order->user_id === auth()->id(), 403);
 
-        $order->load('plan', 'user');
+        $order->load('plan', 'user', 'orderPayments');
 
         // metode pembayaran yang dipakai pesanan ini (dari database)
         $methodCode = $order->meta['payment_method_code'] ?? null;

@@ -214,6 +214,56 @@ php artisan migrate --force
 (`dispatchAfterResponse`), jadi halaman tetap cepat dan tidak butuh
 `php artisan queue:work`.
 
+### 1.2h Pembayaran bertahap (split payment)
+
+Satu pesanan bisa dibayar dengan **beberapa metode**. Contoh: tagihan
+Rp550.000 dibayar Rp200.000 tunai, sisanya Rp350.000 transfer bank.
+
+**Struktur data:**
+
+| Tabel / kolom | Isi |
+|---|---|
+| `aq_order_payments` (baru) | Satu baris per pembayaran: metode, nominal, tanggal, catatan, penerima |
+| `aq_orders.paid_total` | Jumlah yang sudah dibayar |
+| `aq_orders.payment_status` | `unpaid` / `partial` / `paid` / `overpaid` |
+
+**Cara pakai di admin:** buka pesanan → panel **Verifikasi pembayaran** →
+klik **Tambah metode pembayaran** untuk menambah baris. Setiap baris punya
+metode, nominal, tanggal, dan catatan sendiri.
+
+**Aturan aktivasi:**
+
+| Kondisi | Hasil |
+|---|---|
+| Total belum penuh, centang **Aktifkan membership sekarang** | Pesanan jadi `paid`, membership aktif, sisa tetap tercatat |
+| Total belum penuh, tidak dicentang | Pesanan tetap `unpaid`, `payment_status = partial`, sisa bisa dicicil lagi |
+| Total sudah penuh | Otomatis `paid` + membership aktif |
+| Total melebihi tagihan | `payment_status = overpaid`, kelebihan **dicatat** (tidak dikembalikan otomatis) |
+
+**Hapus baris:** tombol hapus di tiap baris pembayaran; total dihitung ulang
+otomatis.
+
+**Migrasi `000024` memindahkan data lama**: setiap order yang sudah punya
+`paid_amount` dibuatkan satu baris pembayaran (`is_legacy = 1`), dan
+`paid_total` / `payment_status` diisi otomatis. Jadi riwayat lama tetap utuh.
+
+```bash
+php artisan migrate --force
+# Pastikan 0001_01_01_000024_add_split_payments ... DONE
+```
+
+Cek hasilnya:
+
+```sql
+SELECT o.reference, o.total, o.paid_total, o.payment_status,
+       (SELECT COUNT(*) FROM aq_order_payments p WHERE p.order_id = o.id) AS baris
+FROM aq_orders o;
+```
+
+> **Catatan:** kolom `paid_amount` lama tetap dipertahankan dan sekarang
+> menyimpan total yang sama dengan `paid_total`, supaya laporan lama tidak
+> rusak.
+
 ### 1.2c Fitur lupa password
 
 Alur: `/lupa-password` → isi email → email berisi tautan → `/reset-password/{token}` → password baru → masuk.
@@ -747,6 +797,9 @@ di `.env`, lalu `php artisan config:cache`.
 | Log Telegram `failed: Unauthorized` | Token bot salah | Salin ulang token dari @BotFather |
 | Log Telegram `failed: chat not found` | Chat ID salah / bot belum di grup | Tambahkan bot ke grup, ambil ulang Chat ID |
 | Email tampak sempit di HP | Cache view lama | `php artisan view:clear` |
+| Pembayaran bertahap tidak muncul | Migrasi `000024` belum jalan | `php artisan migrate --force`, lihat **1.2h** |
+| `paid_total` selalu 0 | Data lama belum dimigrasi | Jalankan migrasi `000024` |
+| Membership tidak aktif walau sudah bayar | Total belum penuh dan "Aktifkan sekarang" tidak dicentang | Centang di form verifikasi, lihat **1.2h** |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
