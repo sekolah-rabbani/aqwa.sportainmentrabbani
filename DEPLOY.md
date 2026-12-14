@@ -63,6 +63,7 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 | `bootstrap/app.php` | Handler exception: `QueryException` & `ModelNotFoundException` jadi pesan ramah |
 | `app/Support/MemberCode.php` | Cek keunikan kode juga di `aq_users.member_code` |
 | `database/migrations/0001_01_01_000021_add_promo_price_and_hero_url.php` (baru) | Kolom `promo_price`/`promo_starts_at` + `image_url` hero, **memindahkan data harga lama** |
+| `database/migrations/0001_01_01_000022_drop_legacy_master_tables.php` (baru) | Hapus tabel kembar lama `aq_plans` & `aq_vouchers` |
 | `app/Models/Plan.php` | `effective_price` otomatis memakai harga promo saat dalam rentang |
 | `app/Models/HeroSlide.php` | `image_url` dipakai lebih dulu supaya gambar dari admin terbaca |
 | `app/Http/Controllers/CheckoutController.php` | Harga & voucher memakai `effective_price` |
@@ -118,6 +119,35 @@ SELECT id, title, image, image_url FROM aq_mst_hero_slides;
 
 Kalau `image_url` kosong, upload ulang dari admin (otomatis mengisi) atau isi
 manual dengan URL lengkap ke file di project sportainment.
+
+### 1.2f Tabel kembar lama: `aq_plans` & `aq_vouchers`
+
+Di database bisa terlihat **dua** tabel paket dan voucher:
+
+| Tabel lama (dihapus) | Tabel yang dipakai |
+|---|---|
+| `aq_plans` | `aq_mst_plans` |
+| `aq_vouchers` | `aq_mst_vouchers` |
+
+Penyebabnya: versi awal memakai nama `aq_plans`/`aq_vouchers`, lalu migrasi
+`000008` me-rename keduanya menjadi `aq_mst_*`. Di database yang dimigrasikan
+bertahap, versi migrasi yang lebih lama sempat membuat ulang tabel lama
+sehingga muncul dua tabel kembar.
+
+Aplikasi **hanya** memakai `aq_mst_plans` dan `aq_mst_vouchers`. Tabel lama
+tidak dirujuk kode mana pun dan tidak punya foreign key. Migrasi `000022`
+menghapusnya secara otomatis.
+
+Kalau ingin memeriksa sebelum migrate:
+
+```sql
+SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('aq_plans','aq_mst_plans','aq_vouchers','aq_mst_vouchers');
+```
+
+Data di tabel lama tidak perlu dipindahkan — isinya sudah ada di `aq_mst_*`
+(kode dan tanggal pembuatannya sama).
 
 ### 1.2c Fitur lupa password
 
@@ -646,6 +676,7 @@ di `.env`, lalu `php artisan config:cache`.
 | Harga promo tidak dipakai | Migrasi `000021` belum jalan | `php artisan migrate --force` |
 | Harga tampil dobel / coret salah | Data lama belum dipindah | Jalankan migrasi `000021` |
 | Gambar hero tidak berubah | `image_url` kosong di `aq_mst_hero_slides` | Upload ulang dari admin, lihat **1.2e** |
+| Ada tabel `aq_plans` / `aq_vouchers` dobel | Sisa tabel lama | Jalankan migrasi `000022`, lihat **1.2f** |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
