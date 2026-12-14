@@ -672,8 +672,8 @@ main > * + * { margin-top: var(--section); }
   transition: transform .7s var(--ease), opacity .5s ease,
               box-shadow .5s ease, filter .5s ease;
   box-shadow: 0 10px 26px rgba(10, 9, 34, .14);
-  filter: blur(16px) saturate(.75) brightness(.62);
-  opacity: .55;
+  filter: blur(14px) saturate(.85) brightness(.85);
+  opacity: .7;
   cursor: pointer;
 }
 .fac-slider.is-coverflow .fac-slide.is-active {

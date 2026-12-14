@@ -3,7 +3,7 @@
     $modelFile = 'assets/img/model-jam-operasional.webp';
     $modelSrc = file_exists(public_path($modelFile))
         ? asset($modelFile)
-        : asset('assets/img/hero-gym.webp');
+        : asset('assets/img/hero-gym_2.webp');
 @endphp
 
 <section class="hours reveal" id="jam-operasional" aria-label="Jam operasional">
