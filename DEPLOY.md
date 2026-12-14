@@ -264,6 +264,64 @@ FROM aq_orders o;
 > menyimpan total yang sama dengan `paid_total`, supaya laporan lama tidak
 > rusak.
 
+### 1.2i Referral & voucher personal
+
+Member lama (A) mengajak member baru (B). Saat checkout, B memasukkan **nomor HP
+atau kode member A** di kolom kode (kolom yang sama dengan voucher). Setelah
+pembayaran B **lunas**, A menerima voucher khusus.
+
+**Struktur data:**
+
+| Tabel / kolom | Isi |
+|---|---|
+| `aq_referrals` (baru) | Catatan referral: pengajak, yang diajak, order, status, voucher |
+| `aq_mst_vouchers.owner_user_id` | Pemilik voucher. `NULL` = voucher umum |
+| `aq_mst_vouchers.source` | `manual` atau `referral` |
+
+**Pengaturan** (di `aq_settings`, bisa diubah dari admin):
+
+| Key | Default | Arti |
+|---|---|---|
+| `referral_enabled` | `1` | Saklar program referral |
+| `referral_discount_percent` | `15` | Potongan voucher (%) |
+| `referral_max_discount` | `50000` | Maksimal potongan (Rp) |
+| `referral_valid_days` | `370` | Masa berlaku voucher (hari) |
+| `referral_max_active_vouchers` | `2` | Maksimal voucher aktif per member |
+
+**Aturan yang berlaku:**
+
+| Aturan | Perilaku |
+|---|---|
+| Kode referral | Nomor HP (semua format) atau kode member pengajak |
+| Pengajak harus member aktif | Kalau tidak, kode ditolak |
+| Tidak bisa pakai kode sendiri | Ditolak |
+| Satu member baru hanya bisa dirujuk sekali | Ditolak kalau sudah pernah |
+| Voucher diberikan saat | Pembayaran B **lunas** (verifikasi admin / callback Tripay) |
+| Voucher hanya untuk A | Dicek `owner_user_id`; orang lain ditolak |
+| A harus masih member aktif saat memakai | Kalau tidak, voucher ditolak |
+| Batas voucher aktif | Dihitung dari voucher yang **belum dipakai & belum kedaluwarsa** |
+| Kalau slot penuh | Referral berikutnya **dilewati** (status `skipped`), tidak dibuatkan voucher |
+| Tidak bisa digabung voucher lain | Satu kode per transaksi (kolom kode hanya satu) |
+
+**Migrasi `000025`** membuat tabel `aq_referrals`, kolom baru di
+`aq_mst_vouchers`, dan mengisi key pengaturan di atas.
+
+```bash
+php artisan migrate --force
+# Pastikan 0001_01_01_000025_add_referrals ... DONE
+```
+
+Cek hasilnya:
+
+```sql
+SELECT * FROM aq_referrals ORDER BY id DESC LIMIT 10;
+SELECT code, owner_user_id, source, value, max_discount, ends_at, used_count
+FROM aq_mst_vouchers WHERE source = 'referral';
+```
+
+**Halaman admin:** AQWA → Pengaturan → **Referral & Voucher** — untuk mengubah
+pengaturan, melihat daftar referral, dan memantau voucher yang terbit.
+
 ### 1.2c Fitur lupa password
 
 Alur: `/lupa-password` → isi email → email berisi tautan → `/reset-password/{token}` → password baru → masuk.
@@ -800,6 +858,9 @@ di `.env`, lalu `php artisan config:cache`.
 | Pembayaran bertahap tidak muncul | Migrasi `000024` belum jalan | `php artisan migrate --force`, lihat **1.2h** |
 | `paid_total` selalu 0 | Data lama belum dimigrasi | Jalankan migrasi `000024` |
 | Membership tidak aktif walau sudah bayar | Total belum penuh dan "Aktifkan sekarang" tidak dicentang | Centang di form verifikasi, lihat **1.2h** |
+| Kode referral ditolak | Pengajak belum member aktif, atau kode sudah dipakai | Cek `aq_referrals`, lihat **1.2i** |
+| Voucher referral tidak terbit | Slot voucher aktif penuh | Naikkan `referral_max_active_vouchers`, lihat **1.2i** |
+| Voucher referral tidak bisa dipakai | Bukan pemilik, atau membership pemilik tidak aktif | Cek `owner_user_id` di `aq_mst_vouchers` |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |

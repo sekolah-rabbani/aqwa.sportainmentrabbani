@@ -1330,17 +1330,21 @@
       </dl>
 
       <div class="co-voucher">
-        <label class="co-voucher-label" for="voucherInput">Punya kode voucher?</label>
+        <label class="co-voucher-label" for="voucherInput">Punya kode voucher atau referral?</label>
         <div class="co-voucher-row">
-          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER"
-                 autocomplete="off" spellcheck="false" maxlength="40">
+          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER / NO. HP TEMAN"
+                 autocomplete="off" spellcheck="false" maxlength="60">
           <button type="button" id="voucherApply">Pakai</button>
         </div>
         <p class="co-voucher-msg" id="voucherMsg" hidden></p>
         <div class="co-voucher-applied" id="voucherApplied" hidden style="display:none;">
-          <span>Voucher <strong id="voucherAppliedCode"></strong> dipakai</span>
+          <span><strong id="voucherAppliedCode"></strong> dipakai</span>
           <button type="button" id="voucherRemove">Hapus</button>
         </div>
+        <p style="margin-top:8px;font-size:.72rem;line-height:1.5;color:var(--muted)">
+          Diundang teman? Masukkan nomor HP atau kode member temanmu.
+          Voucher untuknya dikirim setelah pembayaranmu lunas.
+        </p>
       </div>
 
       <div class="co-sum-total">
@@ -1879,11 +1883,24 @@
         if (!res.ok || !res.data.ok) {
           appliedVoucher = null;
           voucherApplied.hidden = true;
-          showVoucherMsg(res.data.message || 'Voucher tidak bisa dipakai.', false);
+          showVoucherMsg(res.data.message || 'Kode tidak bisa dipakai.', false);
           update();
           return;
         }
-        appliedVoucher = { code: res.data.code, discount: res.data.discount };
+
+        // Kode referral: tidak memberi potongan, tapi tetap disimpan
+        // supaya voucher untuk pengajak dikirim setelah lunas.
+        if (res.data.kind === 'referral') {
+          appliedVoucher = { code: res.data.code, discount: 0, kind: 'referral' };
+          voucherInput.value = res.data.code;
+          voucherAppliedCode.textContent = res.data.label;
+          voucherApplied.hidden = false;
+          showVoucherMsg(res.data.message || 'Kode referral dipakai.', true);
+          update();
+          return;
+        }
+
+        appliedVoucher = { code: res.data.code, discount: res.data.discount, kind: 'voucher' };
         voucherInput.value = res.data.code;
         voucherAppliedCode.textContent = res.data.code;
         voucherApplied.hidden = false;

@@ -164,24 +164,56 @@ class CheckoutController extends Controller
     public function checkVoucher(Request $request): \Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
-            'code' => ['required', 'string', 'max:40'],
+            'code' => ['required', 'string', 'max:60'],
             'plan' => ['required', 'exists:aq_mst_plans,code'],
         ]);
 
         $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
-        $result = $this->vouchers->validate($data['code'], $plan->effective_price, $request->user());
+        $user = $request->user();
 
-        if (! $result['ok']) {
-            return response()->json(['ok' => false, 'message' => $result['message']], 422);
+        // 1. Coba sebagai kode voucher dulu.
+        $result = $this->vouchers->validate($data['code'], $plan->effective_price, $user);
+
+        if ($result['ok']) {
+            return response()->json([
+                'ok' => true,
+                'kind' => 'voucher',
+                'code' => $result['voucher']->code,
+                'label' => $result['voucher']->label,
+                'discount' => $result['discount'],
+                'discount_text' => 'Rp'.number_format($result['discount'], 0, ',', '.'),
+            ]);
         }
 
-        return response()->json([
-            'ok' => true,
-            'code' => $result['voucher']->code,
-            'label' => $result['voucher']->label,
-            'discount' => $result['discount'],
-            'discount_text' => 'Rp'.number_format($result['discount'], 0, ',', '.'),
-        ]);
+        // 2. Kalau bukan voucher, coba sebagai kode referral
+        //    (nomor HP atau kode member).
+        $referral = app(\App\Services\ReferralService::class)->resolve($data['code'], $user);
+
+        if ($referral['ok']) {
+            $referrer = $referral['user'];
+
+            return response()->json([
+                'ok' => true,
+                'kind' => 'referral',
+                'code' => $referrer->member_code ?: $referrer->phone,
+                'label' => 'Referral '.$referrer->name,
+                'discount' => 0,
+                'discount_text' => 'Rp0',
+                'message' => 'Kode referral dikenali. Voucher untuk '.$referrer->name
+                    .' dikirim setelah pembayaranmu lunas.',
+            ]);
+        }
+
+        // 3. Dua-duanya gagal: tampilkan pesan voucher (lebih relevan),
+        //    kecuali kodenya jelas berbentuk kode member/nomor HP.
+        $looksLikeReferral = preg_match('/^AQW/i', trim((string) $data['code']))
+            || preg_match('/^(\+?62|0)8\d{7,}$/', preg_replace('/\D/', '', (string) $data['code']));
+
+        $message = $looksLikeReferral
+            ? $referral['message']
+            : $result['message'];
+
+        return response()->json(['ok' => false, 'message' => $message], 422);
     }
 
     public function store(Request $request): RedirectResponse
@@ -340,22 +372,36 @@ class CheckoutController extends Controller
             $request->session()->regenerate();
         }
 
-        // validasi voucher sebelum transaksi
+        // Validasi kode sebelum transaksi.
+        //
+        // Kolom yang sama dipakai untuk dua hal:
+        //  - kode voucher (potongan langsung)
+        //  - kode referral (nomor HP / kode member pengajak)
         $voucher = null;
         $discount = 0;
+        $referrer = null;
+        $referralCode = null;
 
         if (! empty($data['voucher_code'])) {
             $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
 
-            if (! $check['ok']) {
-                throw ValidationException::withMessages(['voucher_code' => $check['message']]);
-            }
+            if ($check['ok']) {
+                $voucher = $check['voucher'];
+                $discount = $check['discount'];
+            } else {
+                // Bukan voucher: coba sebagai kode referral.
+                $referral = app(\App\Services\ReferralService::class)->resolve($data['voucher_code'], $user);
 
-            $voucher = $check['voucher'];
-            $discount = $check['discount'];
+                if (! $referral['ok']) {
+                    throw ValidationException::withMessages(['voucher_code' => $check['message']]);
+                }
+
+                $referrer = $referral['user'];
+                $referralCode = trim((string) $data['voucher_code']);
+            }
         }
 
-        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount) {
+        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount, $referrer, $referralCode) {
             // 'manual', 'qris_static', dan 'cash' tidak memakai payment gateway.
             $isManual = in_array($data['payment_type'], ['manual', 'qris_static'], true);
             $isCash = $data['payment_type'] === 'cash';
@@ -405,6 +451,11 @@ class CheckoutController extends Controller
 
             if ($voucher) {
                 $this->vouchers->consume($voucher);
+            }
+
+            // Catat referral (status pending, voucher diberikan saat lunas).
+            if ($referrer) {
+                app(\App\Services\ReferralService::class)->attachToOrder($order, $referrer, (string) $referralCode);
             }
 
             if (! $isManual && ! $isCash) {

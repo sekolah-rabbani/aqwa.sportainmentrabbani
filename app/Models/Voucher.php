@@ -12,6 +12,9 @@ class Voucher extends Model
 
     protected $fillable = [
         'code',
+        'owner_user_id',
+        'source',
+        'note',
         'name',
         'type',
         'value',
@@ -28,6 +31,7 @@ class Voucher extends Model
     protected function casts(): array
     {
         return [
+            'owner_user_id' => 'integer',
             'value' => 'integer',
             'max_discount' => 'integer',
             'min_purchase' => 'integer',
@@ -38,6 +42,19 @@ class Voucher extends Model
             'ends_at' => 'datetime',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function owner(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    /**
+     * Voucher khusus milik satu member (mis. dari referral)?
+     */
+    public function getIsPersonalAttribute(): bool
+    {
+        return $this->owner_user_id !== null;
     }
 
     public function orders(): HasMany

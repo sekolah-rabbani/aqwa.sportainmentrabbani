@@ -43,6 +43,18 @@ class VoucherService
             return ['ok' => false, 'message' => 'Kuota voucher sudah habis.'];
         }
 
+        // Voucher personal (mis. dari referral) hanya untuk pemiliknya.
+        if ($voucher->owner_user_id) {
+            if (! $user || (int) $voucher->owner_user_id !== (int) $user->id) {
+                return ['ok' => false, 'message' => 'Voucher ini bukan milikmu.'];
+            }
+
+            // Pemilik harus masih member aktif.
+            if (! app(\App\Services\ReferralService::class)->isActiveMember($user)) {
+                return ['ok' => false, 'message' => 'Voucher ini hanya bisa dipakai saat membership kamu masih aktif.'];
+            }
+        }
+
         if ($voucher->min_purchase && $amount < $voucher->min_purchase) {
             return [
                 'ok' => false,

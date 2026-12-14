@@ -129,6 +129,11 @@ class NotificationService
             $this->mail->send($order->user, new PaymentVerifiedMail($order, $membership), 'payment-verified');
         }, 'payment.verified.email', $order->id);
 
+        // Voucher referral untuk pengajak (kalau order ini dari kode referral).
+        $this->safe(function () use ($order) {
+            $this->grantReferralVoucher($order);
+        }, 'payment.verified.referral', $order->id);
+
         $this->safe(function () use ($order, $membership) {
             $lines = [
                 '<b>✅ Pembayaran diverifikasi</b>',
@@ -240,6 +245,53 @@ class NotificationService
                 'membership-expiring'
             );
         }, 'membership.expiring.email', $membership->id);
+    }
+
+    /* ==================================================================
+     | REFERRAL
+     | ================================================================== */
+
+    /**
+     * Beri voucher referral ke pengajak setelah order referee lunas,
+     * lalu kirim email + info ke grup admin.
+     */
+    public function grantReferralVoucher(Order $order): void
+    {
+        $voucher = app(\App\Services\ReferralService::class)->reward($order);
+
+        if (! $voucher) {
+            return;
+        }
+
+        $referral = \App\Models\Referral::where('voucher_id', $voucher->id)->first();
+        $referrer = $referral?->referrer;
+
+        if (! $referrer) {
+            return;
+        }
+
+        $this->safe(function () use ($referrer, $voucher, $referral) {
+            $this->mail->send(
+                $referrer,
+                new \App\Mail\ReferralVoucherMail($referrer, $voucher, $referral?->referee),
+                'referral-voucher'
+            );
+        }, 'referral.email', $referrer->id);
+
+        $this->safe(function () use ($referrer, $voucher, $referral) {
+            $this->telegram->toAdmin(implode("\n", [
+                '<b>🎁 Voucher referral diberikan</b>',
+                '',
+                '<b>Untuk</b>: '.$this->telegram->escape((string) $referrer->name),
+                '<b>Kode voucher</b>: '.$this->telegram->escape((string) $voucher->code),
+                '<b>Potongan</b>: '.$voucher->label
+                    .($voucher->max_discount ? ' (maks Rp'.number_format($voucher->max_discount, 0, ',', '.').')' : ''),
+                '<b>Berlaku s/d</b>: '.$voucher->ends_at?->translatedFormat('d F Y'),
+                '<b>Dari</b>: '.$this->telegram->escape((string) ($referral?->referee?->name ?? '-')),
+                '',
+                '<i>'.$this->now().'</i>',
+            ]), 'referral.rewarded');
+        }, 'referral.telegram', $referrer->id);
     }
 
     /* ==================================================================
