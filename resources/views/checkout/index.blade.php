@@ -691,6 +691,12 @@
   @if (session('status'))
     <div class="alert alert-info">{{ session('status') }}</div>
   @endif
+  @if (session('error'))
+    <div class="alert alert-error">
+      <strong style="display:block;margin-bottom:6px;">Gagal memproses pesanan:</strong>
+      <p style="margin:0;">{{ session('error') }}</p>
+    </div>
+  @endif
   @if ($errors->any())
     <div class="alert alert-error">
       <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>
@@ -1662,6 +1668,12 @@
       var isVisit = !!(plan && plan.is_visit);
       visitCard.hidden = !isVisit;
 
+      // Reset penanda "tutup" saat bukan paket visit, kalau tidak nilainya
+      // tertinggal dari pilihan sebelumnya dan tombol submit tetap terkunci.
+      if (!isVisit) {
+        visitCard.dataset.closed = '0';
+      }
+
       if (isVisit) {
         var gender = document.querySelector('input[name="gender"]:checked');
         var g = gender ? gender.value : authGender;
@@ -1755,20 +1767,24 @@
         if (visitCard) {
           visitCard.dataset.closed = closedNow ? '1' : '0';
         }
+      }
+    }
 
-        // Nonaktifkan tombol submit kalau paket visit dipilih saat gym tutup.
-        var submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) {
-          if (closedNow) {
-            submitBtn.disabled = true;
-            submitBtn.dataset.blocked = '1';
-            submitBtn.textContent = 'Gym sudah tutup — pilih paket membership';
-          } else if (submitBtn.dataset.blocked === '1') {
-            submitBtn.disabled = false;
-            delete submitBtn.dataset.blocked;
-            submitBtn.textContent = submitBtn.dataset.label || 'Lanjut ke pembayaran';
-          }
-        }
+    // Nonaktifkan tombol submit kalau paket visit dipilih saat gym tutup.
+    // Harus di luar blok isVisit supaya tombol kembali normal saat pengguna
+    // beralih ke paket membership.
+    var submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      var visitClosed = visitCard && visitCard.dataset.closed === '1';
+
+      if (visitClosed) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.blocked = '1';
+        submitBtn.textContent = 'Gym sudah tutup — pilih paket membership';
+      } else if (submitBtn.dataset.blocked === '1') {
+        submitBtn.disabled = false;
+        delete submitBtn.dataset.blocked;
+        submitBtn.textContent = submitBtn.dataset.label || 'Buat Pesanan';
       }
     }
 

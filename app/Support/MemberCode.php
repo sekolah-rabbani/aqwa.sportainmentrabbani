@@ -76,10 +76,15 @@ class MemberCode
 
     /**
      * Cek apakah kode sudah dipakai.
+     *
+     * Kode disimpan di dua tempat: aq_users.member_code (permanen) dan
+     * aq_memberships.member_code (per transaksi). Keduanya punya unique index,
+     * jadi keduanya harus diperiksa supaya tidak menabrak database.
      */
     protected static function exists(string $code): bool
     {
-        return Membership::query()->where('member_code', $code)->exists();
+        return Membership::query()->where('member_code', $code)->exists()
+            || \App\Models\User::query()->where('member_code', $code)->exists();
     }
 
     /**

@@ -207,7 +207,7 @@ class CheckoutController extends Controller
             'create_account' => ['nullable', 'boolean'],
             'name' => ['nullable', 'required_if:create_account,1', 'string', 'max:100'],
             'email' => ['nullable', 'required_if:create_account,1', 'email', 'max:150', 'unique:aq_users,email'],
-            'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', new \App\Rules\PhoneNumberRule, 'unique:aq_users,phone'],
+            'phone' => ['nullable', 'required_if:create_account,1', 'string', 'max:20', new \App\Rules\PhoneNumberRule, new \App\Rules\UniquePhoneNumber],
             'gender' => ['nullable', 'required_if:create_account,1', 'in:ikhwan,akhwat'],
             'password' => ['nullable', 'required_if:create_account,1', 'string', 'min:8', 'confirmed'],
 

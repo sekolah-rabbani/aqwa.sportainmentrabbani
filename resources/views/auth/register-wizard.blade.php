@@ -437,6 +437,13 @@
     <div class="wiz-body">
       <div class="wiz-error" id="wizError"></div>
 
+      @if (session('error'))
+        <div class="wiz-error is-visible">
+          <strong style="display:block;margin-bottom:6px;">Gagal memproses pendaftaran:</strong>
+          <p style="margin:0;">{{ session('error') }}</p>
+        </div>
+      @endif
+
       @if ($errors->any())
         <div class="wiz-error is-visible">
           <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>

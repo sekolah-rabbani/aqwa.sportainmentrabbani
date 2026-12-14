@@ -43,7 +43,7 @@ class RegisterController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:aq_users,email'],
             'gender' => ['required', 'in:ikhwan,akhwat'],
-            'phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule, 'unique:aq_users,phone'],
+            'phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule, new \App\Rules\UniquePhoneNumber],
             'weight_kg' => ['required', 'numeric', 'min:25', 'max:300'],
             'height_cm' => ['required', 'numeric', 'min:100', 'max:250'],
             'address' => ['required', 'string', 'max:500'],

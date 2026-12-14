@@ -27,7 +27,7 @@ class ProfileController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule, 'unique:aq_users,phone,'.$user->id],
+            'phone' => ['required', 'string', 'max:20', new \App\Rules\PhoneNumberRule, new \App\Rules\UniquePhoneNumber($user->id)],
             'gender' => ['required', 'in:ikhwan,akhwat'],
             'weight_kg' => ['nullable', 'numeric', 'min:25', 'max:300'],
             'height_cm' => ['nullable', 'numeric', 'min:100', 'max:250'],
