@@ -78,6 +78,10 @@ class CheckoutController extends Controller
             'manual' => config('aqwa.manual'),
             'qrisStatic' => config('aqwa.qris_static'),
             'feeBorneByMerchant' => $this->fees->borneByMerchant(),
+
+            // Kode voucher yang dibawa dari halaman voucher member
+            // (tombol "Pakai sekarang") supaya otomatis terisi & diterapkan.
+            'prefillVoucher' => (string) $request->query('voucher', ''),
             'plansJson' => $plans->map(fn ($p) => [
                 'code' => $p->code,
                 'name' => $p->name,

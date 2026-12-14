@@ -1925,6 +1925,19 @@
     if (e.key === 'Enter') { e.preventDefault(); applyVoucher(); }
   });
 
+  // Voucher yang dibawa dari halaman voucher member (tombol "Pakai sekarang"):
+  // isi otomatis lalu terapkan, supaya member tidak perlu mengetik ulang.
+  (function () {
+    var prefill = @json($prefillVoucher ?? '');
+
+    if (!prefill || !voucherInput) return;
+
+    voucherInput.value = prefill;
+
+    // Tunggu sampai plan terpilih supaya perhitungan potongan benar.
+    setTimeout(function () { applyVoucher(); }, 300);
+  })();
+
   form.addEventListener('change', function (e) {
     if (e.target.name === 'plan') {
       if (appliedVoucher) { appliedVoucher = null; voucherApplied.hidden = true; clearVoucherMsg(); }

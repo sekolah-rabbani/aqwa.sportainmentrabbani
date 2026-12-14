@@ -110,7 +110,7 @@
           </div>
 
           @if ($usable)
-            <a href="{{ route('checkout.index') }}"
+            <a href="{{ route('checkout.index', ['voucher' => $v->code]) }}"
                style="display:inline-block;margin-top:10px;padding:8px 16px;border-radius:999px;background:#111030;color:#fff;font-size:.78rem;font-weight:700;text-decoration:none">
               Pakai sekarang
             </a>
