@@ -114,8 +114,9 @@ class RegisterController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        // Notifikasi: email verifikasi + welcome + info ke grup admin.
         $this->sendVerification($user);
-        $this->mail->send($user, new WelcomeMail($user), 'welcome');
+        app(\App\Services\NotificationService::class)->registered($user);
 
         // Kalau user sudah memilih paket, langsung arahkan ke checkout
         if (! empty($data['interested_plan_code'])) {
@@ -169,6 +170,6 @@ class RegisterController extends Controller
             ['id' => $user->id, 'hash' => sha1($user->email)]
         );
 
-        $this->mail->send($user, new VerifyEmailMail($user, $url), 'verify-email');
+        app(\App\Services\NotificationService::class)->verificationLink($user, $url);
     }
 }

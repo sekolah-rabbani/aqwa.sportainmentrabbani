@@ -1,36 +1,45 @@
 @extends('emails.layout')
 
 @section('subject', 'Selamat datang di AQWA Gym')
+@section('preheader', 'Akun kamu sudah aktif. Ini langkah berikutnya sebelum mulai latihan.')
 
 @section('content')
-  <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;letter-spacing:-.02em;">Selamat datang, {{ $name }}!</h1>
-  <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3a3a38;">
-    Akun AQWA kamu sudah dibuat. Sekarang kamu bisa melengkapi profil, memilih paket membership,
-    dan mulai latihan.
+  <h1 class="aq-h1" style="margin:0 0 12px;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.3;">
+    Selamat datang, {{ $name }}!
+  </h1>
+
+  <p class="aq-lead" style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#3a3a38;">
+    Akun AQWA kamu sudah dibuat. Tinggal beberapa langkah sebelum bisa mulai latihan.
   </p>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;background:#f5f5f7;border-radius:14px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+         style="margin:0 0 20px;background:#f5f5f7;border-radius:14px;">
     <tr>
       <td style="padding:18px 20px;">
-        <p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6e6e73;">Langkah berikutnya</p>
-        <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#3a3a38;">1. Lengkapi profil &amp; data kesehatan</p>
-        <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#3a3a38;">2. Pilih paket membership</p>
-        <p style="margin:0;font-size:14px;line-height:1.6;color:#3a3a38;">3. Bayar online, membership langsung aktif</p>
+        <p style="margin:0 0 12px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#6e6e73;">
+          Langkah berikutnya
+        </p>
+
+        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3a3a38;">
+          <strong style="color:#111030;">1.</strong> Verifikasi email lewat tautan yang kami kirim terpisah
+        </p>
+        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3a3a38;">
+          <strong style="color:#111030;">2.</strong> Lengkapi profil &amp; data kesehatan
+        </p>
+        <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3a3a38;">
+          <strong style="color:#111030;">3.</strong> Pilih paket membership
+        </p>
+        <p style="margin:0;font-size:14px;line-height:1.6;color:#3a3a38;">
+          <strong style="color:#111030;">4.</strong> Bayar, lalu membership langsung aktif
+        </p>
       </td>
     </tr>
   </table>
 
-  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
-    <tr>
-      <td style="background:#111030;border-radius:999px;">
-        <a href="{{ route('dashboard') }}" style="display:inline-block;padding:14px 30px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;">
-          Buka dashboard
-        </a>
-      </td>
-    </tr>
-  </table>
+  @include('emails.partials.button', ['url' => route('dashboard'), 'label' => 'Buka dashboard'])
 
-  <p style="margin:0;font-size:13px;line-height:1.6;color:#6e6e73;">
-    Jadwal latihan: Laki-laki tanggal ganjil, Perempuan tanggal genap. Buka setiap hari 07.00–20.00.
+  <p style="margin:0;font-size:13px;line-height:1.65;color:#6e6e73;">
+    Jadwal latihan: laki-laki tanggal ganjil, perempuan tanggal genap.
+    Buka setiap hari 07.00–20.00.
   </p>
 @endsection

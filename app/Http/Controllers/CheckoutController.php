@@ -468,13 +468,11 @@ class CheckoutController extends Controller
             return $order;
         });
 
-        if ($order->checkout_url) {
-            $this->mail->send($user, new \App\Mail\OrderCreatedMail($order->load('user', 'plan')), 'order-created');
+        app(\App\Services\NotificationService::class)->orderCreated($order);
 
+        if ($order->checkout_url) {
             return redirect()->away($order->checkout_url);
         }
-
-        $this->mail->send($user, new \App\Mail\OrderCreatedMail($order->load('user', 'plan')), 'order-created');
 
         return redirect()->route('checkout.show', $order->reference);
     }
@@ -597,7 +595,10 @@ class CheckoutController extends Controller
         $order->load('user', 'plan');
 
         if ($order->user) {
-            $this->mail->send($order->user, new \App\Mail\PaymentStatusMail($order, 'paid'), 'payment-paid');
+            app(\App\Services\NotificationService::class)->paymentVerified(
+                $order,
+                $order->user->activeMembership()->first()
+            );
         }
 
         $message = 'Pembayaran terverifikasi. Membership aktif mulai '
@@ -640,6 +641,8 @@ class CheckoutController extends Controller
             'claimed_paid_at' => now(),
             'admin_note' => $data['note'] ?? $order->admin_note,
         ]);
+
+        app(\App\Services\NotificationService::class)->paymentClaimed($order);
 
         return back()->with('status', 'Terima kasih! Konfirmasi pembayaranmu sudah kami terima dan akan diverifikasi admin.');
     }

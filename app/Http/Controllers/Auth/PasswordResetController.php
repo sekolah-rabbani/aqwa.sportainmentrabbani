@@ -56,7 +56,7 @@ class PasswordResetController extends Controller
             'email' => $user->email,
         ]);
 
-        $sent = $this->mail->send($user, new ResetPasswordMail($user, $url), 'reset-password');
+        $sent = app(\App\Services\NotificationService::class)->passwordResetLink($user, $url);
 
         if (! $sent) {
             return back()->withInput()->with(

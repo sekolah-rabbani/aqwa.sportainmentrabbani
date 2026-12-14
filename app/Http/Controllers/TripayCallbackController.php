@@ -59,18 +59,18 @@ class TripayCallbackController extends Controller
 
                 $order->load('user', 'plan');
                 if ($order->user) {
-                    $this->mail->send($order->user, new \App\Mail\PaymentStatusMail($order, 'paid'), 'payment-paid');
+                    app(\App\Services\NotificationService::class)->paymentVerified(
+                        $order,
+                        $order->user->activeMembership()->first()
+                    );
                 }
             } elseif (in_array($status, ['EXPIRED', 'FAILED', 'REFUND'], true)) {
                 $order->update(['status' => strtolower($status)]);
 
                 $order->load('user', 'plan');
                 if ($order->user) {
-                    $this->mail->send(
-                        $order->user,
-                        new \App\Mail\PaymentStatusMail($order, strtolower($status)),
-                        'payment-'.strtolower($status)
-                    );
+                    app(\App\Services\NotificationService::class)
+                        ->paymentStatus($order, strtolower($status));
                 }
             }
         });

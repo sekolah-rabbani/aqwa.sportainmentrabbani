@@ -242,6 +242,13 @@ class AttendanceService
             $message = 'Check-in sesi ke-'.$sesi.' berhasil pukul '.$at->format('H:i').'. Selamat berlatih!';
         }
 
+        // Notifikasi check-in (email + grup admin). Tidak pernah menggagalkan check-in.
+        app(\App\Services\NotificationService::class)->checkedIn(
+            $user,
+            (string) ($user->permanentMemberCode() ?? '-'),
+            $access['membership']?->ends_at
+        );
+
         return [
             'ok' => true,
             'message' => $message,

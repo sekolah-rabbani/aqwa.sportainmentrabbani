@@ -149,6 +149,71 @@ WHERE TABLE_SCHEMA = DATABASE()
 Data di tabel lama tidak perlu dipindahkan — isinya sudah ada di `aq_mst_*`
 (kode dan tanggal pembuatannya sama).
 
+### 1.2g Notifikasi email & Telegram
+
+**Email.** Semua email ditulis ulang dengan layout yang nyaman dibaca di HP:
+padding mengecil di layar sempit, baris label/nilai menumpuk (tidak lagi
+berdesakan jadi teks turun), tombol melebar penuh, dan tautan panjang di-break.
+
+| Email | Kapan dikirim |
+|---|---|
+| `welcome` | Setelah daftar akun |
+| `verify` | Tautan verifikasi email |
+| `reset-password` | Permintaan lupa password |
+| `order-created` | Pesanan dibuat (3 varian: Tripay, QRIS, transfer) |
+| `payment-reminder` | Pengingat pesanan belum dibayar |
+| `payment-status` | Status berubah (paid/expired/failed/refund) |
+| `payment-success` | Pembayaran lunas |
+| `payment-verified` (baru) | Admin memverifikasi pembayaran manual/cash |
+| `order-rejected` (baru) | Admin menolak pesanan |
+| `membership-expiring` (baru) | Membership hampir habis |
+| `checkin-success` (baru) | Check-in berhasil |
+| `documents-ready` (baru) | Dokumen surat pernyataan siap |
+
+**Telegram.** Semua kredensial disimpan di `aq_settings`, jadi bisa diubah dari
+admin tanpa deploy ulang. Selama token/chat ID kosong, pengiriman **dilewati
+dengan aman** (dicatat `skipped`), tidak pernah menggagalkan alur utama.
+
+| Key di `aq_settings` | Isi |
+|---|---|
+| `telegram_bot_token` | Token dari @BotFather |
+| `telegram_bot_username` | Username bot (opsional, untuk tampilan) |
+| `telegram_admin_chat_id` | Group ID info operasional |
+| `telegram_developer_chat_id` | Group ID error & log teknis |
+| `telegram_admin_enabled` | Saklar kanal admin (`1`/`0`) |
+| `telegram_developer_enabled` | Saklar kanal developer (`1`/`0`) |
+| `telegram_error_alerts` | Kirim error aplikasi ke developer (`1`/`0`) |
+
+**Cara mengisi:** buka admin → **AQWA → Pengaturan → Notifikasi Telegram**.
+Ada panduan langkah mendapatkan Chat ID dan tombol **Tes grup admin/developer**.
+Log pengiriman (30 terakhir) juga tampil di halaman itu.
+
+**Event yang dikirim ke grup admin:**
+
+| Event | Isi |
+|---|---|
+| `user.registered` | Pendaftaran member baru |
+| `order.created` | Pesanan baru |
+| `order.claimed` | Member menekan "Saya sudah bayar" |
+| `order.paid` | Pembayaran diverifikasi |
+| `order.rejected` | Pesanan ditolak |
+| `attendance.checkin` | Check-in member |
+
+**Event yang dikirim ke grup developer:** `error` (exception server 5xx).
+Validasi, 401, 403, dan 404 **tidak** dikirim supaya grup tidak banjir.
+
+**Migrasi:** `0001_01_01_000023_add_telegram_notifications` membuat tabel
+`aq_telegram_logs` dan mengisi key pengaturan di atas dengan nilai kosong.
+
+```bash
+php artisan migrate --force
+# Pastikan 0001_01_01_000023_add_telegram_notifications ... DONE
+```
+
+**Tidak perlu worker queue.** Pengiriman berjalan setelah response dikirim
+(`dispatchAfterResponse`), jadi halaman tetap cepat dan tidak butuh
+`php artisan queue:work`.
+
 ### 1.2c Fitur lupa password
 
 Alur: `/lupa-password` → isi email → email berisi tautan → `/reset-password/{token}` → password baru → masuk.
@@ -677,6 +742,11 @@ di `.env`, lalu `php artisan config:cache`.
 | Harga tampil dobel / coret salah | Data lama belum dipindah | Jalankan migrasi `000021` |
 | Gambar hero tidak berubah | `image_url` kosong di `aq_mst_hero_slides` | Upload ulang dari admin, lihat **1.2e** |
 | Ada tabel `aq_plans` / `aq_vouchers` dobel | Sisa tabel lama | Jalankan migrasi `000022`, lihat **1.2f** |
+| Telegram tidak terkirim | Token/chat ID kosong atau bot belum jadi anggota grup | Buka admin → Notifikasi Telegram, lihat log, lihat **1.2g** |
+| Log Telegram `skipped` | Token atau Chat ID belum diisi | Isi di halaman Notifikasi Telegram |
+| Log Telegram `failed: Unauthorized` | Token bot salah | Salin ulang token dari @BotFather |
+| Log Telegram `failed: chat not found` | Chat ID salah / bot belum di grup | Tambahkan bot ke grup, ambil ulang Chat ID |
+| Email tampak sempit di HP | Cache view lama | `php artisan view:clear` |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
