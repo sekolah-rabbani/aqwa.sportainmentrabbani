@@ -69,9 +69,9 @@ class NotificationService
 
     public function passwordResetLink(User $user, string $url): bool
     {
-        return $this->safe(function () use ($user, $url) {
-            $this->mail->send($user, new ResetPasswordMail($user, $url), 'reset-password');
-        }, 'reset.email', $user->id) ?? false;
+        return (bool) $this->safe(function () use ($user, $url) {
+            return $this->mail->send($user, new ResetPasswordMail($user, $url), 'reset-password');
+        }, 'reset.email', $user->id);
     }
 
     /* ==================================================================

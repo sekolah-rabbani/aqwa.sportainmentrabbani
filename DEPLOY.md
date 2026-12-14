@@ -326,6 +326,11 @@ FROM aq_mst_vouchers WHERE source = 'referral';
 **Halaman admin:** AQWA → Pengaturan → **Referral & Voucher** — untuk mengubah
 pengaturan, melihat daftar referral, dan memantau voucher yang terbit.
 
+**Halaman member:** menu **Voucher** di area member (`/member/voucher`) —
+menampilkan kode referral miliknya (kode member + nomor HP), daftar voucher
+yang didapat, status (bisa dipakai / sudah dipakai / kedaluwarsa), dan tombol
+"Pakai sekarang".
+
 ### 1.2c Fitur lupa password
 
 Alur: `/lupa-password` → isi email → email berisi tautan → `/reset-password/{token}` → password baru → masuk.

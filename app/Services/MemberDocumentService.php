@@ -168,6 +168,14 @@ class MemberDocumentService
         $plan = $order->plan;
         $issuedDate = ($issuedDate ?? $this->now())->copy()->startOfDay();
 
+        // Satu order hanya boleh punya satu dokumen. Tanpa ini, verifikasi
+        // ulang (mis. setelah pembayaran bertahap) membuat dokumen ganda.
+        $existing = MemberDocument::query()->where('order_id', $order->id)->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
         $membership = \App\Models\Membership::query()
             ->where('order_id', $order->id)
             ->first();

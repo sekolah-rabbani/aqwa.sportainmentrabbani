@@ -64,6 +64,9 @@ Route::middleware('auth')->prefix('member')->name('member.')->group(function () 
     Route::get('pesanan', [\App\Http\Controllers\Member\OrderController::class, 'index'])->name('orders');
     Route::get('pesanan/{order:reference}', [\App\Http\Controllers\Member\OrderController::class, 'show'])->name('orders.show');
 
+    // Voucher & referral
+    Route::get('voucher', [\App\Http\Controllers\Member\VoucherController::class, 'index'])->name('vouchers');
+
     Route::get('profil', [\App\Http\Controllers\Member\ProfileController::class, 'index'])->name('profile');
     Route::put('profil', [\App\Http\Controllers\Member\ProfileController::class, 'update'])->name('profile.update');
     Route::put('profil/password', [\App\Http\Controllers\Member\ProfileController::class, 'password'])->name('profile.password');

@@ -49,6 +49,10 @@
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M15 2v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>
         Pesanan
       </a>
+      <a href="{{ route('member.vouchers') }}" class="{{ request()->routeIs('member.vouchers*') ? 'is-active' : '' }}">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V9a3 3 0 0 0 0 6v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V15a3 3 0 0 0 0-6z"/><path d="M12 8v8" stroke-dasharray="2 2"/></svg>
+        Voucher
+      </a>
 
       <span class="mb-nav-label">Akun</span>
       <a href="{{ route('member.profile') }}" class="{{ request()->routeIs('member.profile*') ? 'is-active' : '' }}">
