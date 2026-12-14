@@ -287,6 +287,7 @@ pembayaran B **lunas**, A menerima voucher khusus.
 | `referral_max_discount` | `50000` | Maksimal potongan (Rp) |
 | `referral_valid_days` | `370` | Masa berlaku voucher (hari) |
 | `referral_max_active_vouchers` | `2` | Maksimal voucher aktif per member |
+| `referral_first_transaction_only` | `1` | Kode referral hanya untuk transaksi pertama |
 
 **Aturan yang berlaku:**
 
@@ -296,6 +297,7 @@ pembayaran B **lunas**, A menerima voucher khusus.
 | Pengajak harus member aktif | Kalau tidak, kode ditolak |
 | Tidak bisa pakai kode sendiri | Ditolak |
 | Satu member baru hanya bisa dirujuk sekali | Ditolak kalau sudah pernah |
+| Kode referral hanya untuk transaksi pertama | Ditolak kalau member sudah punya order **lunas**. Order gagal/kedaluwarsa tidak dihitung |
 | Voucher diberikan saat | Pembayaran B **lunas** (verifikasi admin / callback Tripay) |
 | Voucher hanya untuk A | Dicek `owner_user_id`; orang lain ditolak |
 | A harus masih member aktif saat memakai | Kalau tidak, voucher ditolak |
@@ -305,10 +307,12 @@ pembayaran B **lunas**, A menerima voucher khusus.
 
 **Migrasi `000025`** membuat tabel `aq_referrals`, kolom baru di
 `aq_mst_vouchers`, dan mengisi key pengaturan di atas.
+**Migrasi `000026`** menambah key `referral_first_transaction_only`.
 
 ```bash
 php artisan migrate --force
 # Pastikan 0001_01_01_000025_add_referrals ... DONE
+# Pastikan 0001_01_01_000026_add_referral_first_transaction_setting ... DONE
 ```
 
 Cek hasilnya:
@@ -861,6 +865,7 @@ di `.env`, lalu `php artisan config:cache`.
 | Kode referral ditolak | Pengajak belum member aktif, atau kode sudah dipakai | Cek `aq_referrals`, lihat **1.2i** |
 | Voucher referral tidak terbit | Slot voucher aktif penuh | Naikkan `referral_max_active_vouchers`, lihat **1.2i** |
 | Voucher referral tidak bisa dipakai | Bukan pemilik, atau membership pemilik tidak aktif | Cek `owner_user_id` di `aq_mst_vouchers` |
+| Kode referral ditolak "sudah pernah bertransaksi" | Aturan transaksi pertama aktif | Matikan `referral_first_transaction_only` kalau tidak diinginkan |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |

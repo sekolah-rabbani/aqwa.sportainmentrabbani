@@ -61,7 +61,33 @@ class ReferralService
             return ['ok' => false, 'message' => 'Kamu sudah pernah memakai kode referral.'];
         }
 
+        // Referral hanya untuk transaksi pertama.
+        //
+        // Mencegah celah: member lama membuat akun baru lalu memakai kode
+        // referralnya sendiri berulang kali untuk mengumpulkan voucher.
+        if ($referee && (bool) Setting::get('referral_first_transaction_only', true)) {
+            if ($this->hasPreviousTransaction($referee)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Kode referral hanya bisa dipakai pada transaksi pertama. Akun ini sudah pernah bertransaksi.',
+                ];
+            }
+        }
+
         return ['ok' => true, 'user' => $user];
+    }
+
+    /**
+     * Member ini sudah pernah punya transaksi sah (lunas)?
+     *
+     * Yang dihitung hanya order berstatus paid, supaya order yang gagal
+     * atau kedaluwarsa tidak menghanguskan kesempatan memakai referral.
+     */
+    public function hasPreviousTransaction(User $user): bool
+    {
+        return Order::where('user_id', $user->id)
+            ->where('status', 'paid')
+            ->exists();
     }
 
     /**
@@ -115,6 +141,15 @@ class ReferralService
         // Sudah pernah dirujuk? Jangan dobel.
         if (Referral::where('referee_user_id', $order->user_id)->exists()) {
             return null;
+        }
+
+        // Referral hanya untuk transaksi pertama.
+        if ((bool) Setting::get('referral_first_transaction_only', true)) {
+            $referee = $order->user;
+
+            if ($referee && $this->hasPreviousTransaction($referee)) {
+                return null;
+            }
         }
 
         return Referral::create([
