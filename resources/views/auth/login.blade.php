@@ -12,6 +12,12 @@
     <h1 class="auth-title">Masuk ke akunmu</h1>
     <p class="auth-sub">Kelola membership, lihat riwayat pembayaran, dan cek sisa hari aktif.</p>
 
+    @if (session('status'))
+      <div class="alert alert-info">{{ session('status') }}</div>
+    @endif
+    @if (session('error'))
+      <div class="alert alert-error">{{ session('error') }}</div>
+    @endif
     @if ($errors->any())
       <div class="alert alert-error">{{ $errors->first() }}</div>
     @endif
@@ -32,6 +38,9 @@
       <button class="btn btn-solid btn-block" type="submit">Masuk</button>
     </form>
 
+    <p class="auth-foot">
+      <a href="{{ route('password.request') }}">Lupa password?</a>
+    </p>
     <p class="auth-foot">Belum punya akun? <a href="{{ route('register') }}">Daftar sekarang</a></p>
   </div>
 </section>

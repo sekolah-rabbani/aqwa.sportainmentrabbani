@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
@@ -18,6 +19,12 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/daftar', [RegisterController::class, 'show'])->name('register');
     Route::post('/daftar', [RegisterController::class, 'store'])->name('register.store');
+
+    // Lupa password
+    Route::get('/lupa-password', [PasswordResetController::class, 'showRequest'])->name('password.request');
+    Route::post('/lupa-password', [PasswordResetController::class, 'sendLink'])->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
 });
 
 Route::post('/keluar', [AuthController::class, 'logout'])->middleware('auth')->name('logout');

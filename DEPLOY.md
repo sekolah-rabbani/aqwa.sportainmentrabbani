@@ -54,9 +54,49 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 | `database/migrations/0001_01_01_000020_clean_invalid_member_photos.php` (baru) | Bersihkan `member_photo_path` yang menunjuk file salah |
 | `bootstrap/fix-query-string.php` (baru) | Pertahanan terhadap server yang mengisi `QUERY_STRING` dengan path + query (parameter pertama hilang) |
 | `public/index.php` | Muat `fix-query-string.php` sebelum Laravel membaca request |
+| `app/Http/Controllers/Auth/PasswordResetController.php` (baru) | Fitur lupa password: kirim tautan reset lewat email |
+| `app/Mail/ResetPasswordMail.php` (baru) | Email tautan reset password |
+| `resources/views/auth/forgot-password.blade.php` (baru) | Form minta tautan reset |
+| `resources/views/auth/reset-password.blade.php` (baru) | Form password baru |
+| `resources/views/emails/reset-password.blade.php` (baru) | Template email reset |
+| `app/Rules/UniquePhoneNumber.php` (baru) | Cek nomor HP unik setelah dinormalisasi (cegah halaman debug 500) |
+| `bootstrap/app.php` | Handler exception: `QueryException` & `ModelNotFoundException` jadi pesan ramah |
+| `app/Support/MemberCode.php` | Cek keunikan kode juga di `aq_users.member_code` |
 
 > **Wajib:** `letterhead-lampiran.jpg` harus ikut ter-deploy. Kalau tidak,
 > halaman lampiran akan tampil tanpa latar.
+
+### 1.2c Fitur lupa password
+
+Alur: `/lupa-password` → isi email → email berisi tautan → `/reset-password/{token}` → password baru → masuk.
+
+Memakai password broker bawaan Laravel. **Tidak perlu migrasi baru** — tabel
+`aq_password_reset_tokens` sudah ada dan sudah dikonfigurasi di
+`config/auth.php` (`passwords.users.table`).
+
+Yang perlu dipastikan di server:
+
+1. **`APP_URL` harus benar** — tautan di email memakai `APP_URL`. Kalau salah,
+   tautan akan menunjuk ke alamat yang tidak bisa dibuka.
+   ```bash
+   grep '^APP_URL' .env
+   # Harus: APP_URL=https://aqwa.sportainmentrabbani.id
+   ```
+2. **Email harus bisa terkirim** — lihat bagian **4.5**. Kalau gagal, pengguna
+   melihat pesan "Email gagal dikirim..." dan kejadiannya tercatat di
+   `aq_email_logs` dengan `status = failed`.
+3. **`php artisan config:cache`** setelah mengubah `.env`.
+
+Cek cepat setelah deploy:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://aqwa.sportainmentrabbani.id/lupa-password
+# Harus 200
+```
+
+Catatan keamanan: pesan sukses selalu sama baik email terdaftar maupun tidak,
+supaya orang tidak bisa menebak email mana yang punya akun. Tautan berlaku
+60 menit dan hanya bisa dipakai sekali.
 
 ### 1.2b Query string hilang (parameter pertama)
 
@@ -252,6 +292,18 @@ MAIL_PASSWORD=...          # App Password Gmail, bukan password akun
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS="noreply@sportainmentrabbani.id"
 MAIL_FROM_NAME="[AQWA GYM] - SPORTAINMENT RABBANI"
+```
+
+Email dipakai untuk verifikasi pendaftaran, notifikasi pesanan, dan **tautan
+lupa password**. Kalau SMTP gagal, fitur lupa password tidak akan bekerja —
+pengguna melihat pesan "Email gagal dikirim...". Cek `aq_email_logs` untuk
+melihat kegagalan:
+
+```sql
+SELECT to_email, template, status, error, created_at
+FROM aq_email_logs
+WHERE status = 'failed'
+ORDER BY id DESC LIMIT 10;
 ```
 
 ### 4.6 Nama tabel queue/cache/session (JANGAN diubah)
@@ -534,6 +586,10 @@ di `.env`, lalu `php artisan config:cache`.
 | Tombol "Saya sudah bayar" tidak bereaksi | Cache view lama | `php artisan view:clear` |
 | **Semua** pencarian / filter / pagination kosong | `QUERY_STRING` berisi path + query | Lihat bagian **1.2b** — pastikan `bootstrap/fix-query-string.php` dan `public/index.php` ter-upload |
 | `?q=AAA` gagal tapi `?x=1&q=AAA` berhasil | Gejala khas bug `QUERY_STRING` di atas | Lihat bagian **1.2b** |
+| Tautan lupa password menunjuk alamat salah | `APP_URL` di `.env` keliru | Perbaiki `APP_URL`, lalu `php artisan config:cache` |
+| Email lupa password tidak sampai | SMTP gagal / masuk spam | Cek `aq_email_logs` (`status = failed`), lihat bagian **4.5** |
+| "Email gagal dikirim" saat minta tautan | SMTP menolak | Cek kredensial `MAIL_*`, lihat bagian **4.5** |
+| Tautan reset "kedaluwarsa atau tidak valid" | Sudah lewat 60 menit atau sudah dipakai | Minta tautan baru dari `/lupa-password` |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |
