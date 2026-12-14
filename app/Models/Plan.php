@@ -17,8 +17,10 @@ class Plan extends Model
         'duration_months',
         'price_unit',
         'price',
-        'compare_price',
+        'promo_price',
+        'promo_starts_at',
         'promo_ends_at',
+        'compare_price',
         'description',
         'features',
         'is_popular',
@@ -35,7 +37,9 @@ class Plan extends Model
             'is_active' => 'boolean',
             'is_purchasable' => 'boolean',
             'price' => 'integer',
+            'promo_price' => 'integer',
             'compare_price' => 'integer',
+            'promo_starts_at' => 'datetime',
             'promo_ends_at' => 'datetime',
         ];
     }
@@ -114,39 +118,59 @@ class Plan extends Model
 
     /**
      * Promo masih berjalan?
+     *
+     * Promo aktif kalau ada promo_price yang lebih murah dari harga normal
+     * DAN sekarang berada di dalam rentang promo. Batas awal & akhir opsional:
+     * kosong berarti tidak dibatasi.
      */
     public function getIsPromoActiveAttribute(): bool
     {
-        if (! $this->compare_price || $this->compare_price <= $this->price) {
+        if (! $this->promo_price || $this->promo_price <= 0) {
             return false;
         }
 
-        return $this->promo_ends_at === null || $this->promo_ends_at->isFuture();
+        if ($this->promo_price >= $this->price) {
+            return false;
+        }
+
+        $now = now('Asia/Jakarta');
+
+        if ($this->promo_starts_at && $now->lt($this->promo_starts_at)) {
+            return false;
+        }
+
+        if ($this->promo_ends_at && $now->gt($this->promo_ends_at)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
-     * Harga normal (sebelum promo). Null kalau tidak ada harga coret.
+     * Harga normal (sebelum promo). Null kalau tidak ada promo aktif.
      */
     public function getNormalPriceAttribute(): ?int
     {
-        return $this->is_promo_active ? (int) $this->compare_price : null;
+        return $this->is_promo_active ? (int) $this->price : null;
     }
 
     /**
      * Harga yang benar-benar dibayar sekarang.
+     *
+     * Otomatis memakai harga promo kalau sedang di dalam rentang promo.
      */
     public function getEffectivePriceAttribute(): int
     {
-        return (int) $this->price;
+        return $this->is_promo_active ? (int) $this->promo_price : (int) $this->price;
     }
 
     public function getDiscountPercentAttribute(): int
     {
-        if (! $this->is_promo_active) {
+        if (! $this->is_promo_active || $this->price <= 0) {
             return 0;
         }
 
-        return (int) round((1 - $this->price / $this->compare_price) * 100);
+        return (int) round((1 - $this->promo_price / $this->price) * 100);
     }
 
     public function getSavingsAttribute(): int
@@ -155,16 +179,16 @@ class Plan extends Model
             return 0;
         }
 
-        return max(0, (int) $this->compare_price - (int) $this->price);
+        return max(0, (int) $this->price - (int) $this->promo_price);
     }
 
     public function getPricePerMonthAttribute(): int
     {
         if ($this->is_visit) {
-            return (int) $this->price;
+            return $this->effective_price;
         }
 
-        return (int) round($this->price / max(1, $this->duration_months));
+        return (int) round($this->effective_price / max(1, $this->duration_months));
     }
 
     /**

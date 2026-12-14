@@ -36,12 +36,12 @@
         <div class="visit-price">
           @if ($plan->is_promo_active)
             <p class="price-was">
-              <span class="price-strike">Rp{{ number_format($plan->compare_price, 0, ',', '.') }}</span>
+              <span class="price-strike">Rp{{ number_format($plan->normal_price, 0, ',', '.') }}</span>
               <span class="price-save">Hemat {{ $plan->discount_percent }}%</span>
             </p>
           @endif
           <p class="price">
-            <span class="rp">Rp</span>{{ number_format($plan->price, 0, ',', '.') }}
+            <span class="rp">Rp</span>{{ number_format($plan->effective_price, 0, ',', '.') }}
           </p>
           <p class="price-unit">{{ $plan->price_unit_label }}</p>
         </div>
@@ -71,7 +71,7 @@
 
           @if ($plan->is_promo_active)
             <p class="price-was">
-              <span class="price-strike">Rp{{ number_format($plan->compare_price, 0, ',', '.') }}</span>
+              <span class="price-strike">Rp{{ number_format($plan->normal_price, 0, ',', '.') }}</span>
               <span class="price-save">Hemat {{ $plan->discount_percent }}%</span>
             </p>
           @else
@@ -79,7 +79,7 @@
           @endif
 
           <p class="price">
-            <span class="rp">Rp</span>{{ number_format($plan->price, 0, ',', '.') }}
+            <span class="rp">Rp</span>{{ number_format($plan->effective_price, 0, ',', '.') }}
           </p>
           <p class="price-unit">
             {{ $plan->duration_label }}

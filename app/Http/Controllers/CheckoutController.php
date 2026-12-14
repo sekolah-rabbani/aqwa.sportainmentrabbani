@@ -86,8 +86,8 @@ class CheckoutController extends Controller
                 'type' => $p->type,
                 'is_visit' => $p->is_visit,
                 'duration_label' => $p->duration_label,
-                'price' => $p->price,
-                'compare_price' => $p->is_promo_active ? (int) $p->compare_price : null,
+                'price' => $p->effective_price,
+                'compare_price' => $p->normal_price,
                 'discount_percent' => $p->discount_percent,
             ])->values(),
             'operatingHoursJson' => $this->operatingHoursByDay(),
@@ -169,7 +169,7 @@ class CheckoutController extends Controller
         ]);
 
         $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
-        $result = $this->vouchers->validate($data['code'], $plan->price, $request->user());
+        $result = $this->vouchers->validate($data['code'], $plan->effective_price, $request->user());
 
         if (! $result['ok']) {
             return response()->json(['ok' => false, 'message' => $result['message']], 422);
@@ -345,7 +345,7 @@ class CheckoutController extends Controller
         $discount = 0;
 
         if (! empty($data['voucher_code'])) {
-            $check = $this->vouchers->validate($data['voucher_code'], $plan->price, $user);
+            $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
 
             if (! $check['ok']) {
                 throw ValidationException::withMessages(['voucher_code' => $check['message']]);
@@ -367,7 +367,7 @@ class CheckoutController extends Controller
                 : null;
 
             // voucher dipotong dulu, baru kode unik ditambahkan
-            $afterDiscount = max(0, $plan->price - $discount);
+            $afterDiscount = max(0, $plan->effective_price - $discount);
             $code = $isManual ? $this->uniqueCode->generate() : null;
             $total = $isManual
                 ? $this->uniqueCode->totalWithCode($afterDiscount, $code)
@@ -380,7 +380,7 @@ class CheckoutController extends Controller
                 'voucher_id' => $voucher?->id,
                 'voucher_code' => $voucher?->code,
                 'payment_type' => $data['payment_type'],
-                'base_amount' => $plan->price,
+                'base_amount' => $plan->effective_price,
                 'discount' => $discount,
                 'unique_code' => $code,
                 'amount' => $afterDiscount,

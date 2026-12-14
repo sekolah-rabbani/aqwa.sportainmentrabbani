@@ -737,11 +737,11 @@
                 <span class="co-plan-price">
                   @if ($plan->is_promo_active)
                     <span class="co-plan-was">
-                      <span class="co-plan-strike">Rp{{ number_format($plan->compare_price, 0, ',', '.') }}</span>
+                      <span class="co-plan-strike">Rp{{ number_format($plan->normal_price, 0, ',', '.') }}</span>
                       <span class="co-plan-save">−{{ $plan->discount_percent }}%</span>
                     </span>
                   @endif
-                  <span class="co-plan-now">Rp{{ number_format($plan->price, 0, ',', '.') }}</span>
+                  <span class="co-plan-now">Rp{{ number_format($plan->effective_price, 0, ',', '.') }}</span>
                 </span>
               </span>
             </label>

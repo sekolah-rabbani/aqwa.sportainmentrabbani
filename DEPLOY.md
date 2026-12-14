@@ -62,9 +62,62 @@ tindakan di server. Baca ini sebelum/sesudah deploy.
 | `app/Rules/UniquePhoneNumber.php` (baru) | Cek nomor HP unik setelah dinormalisasi (cegah halaman debug 500) |
 | `bootstrap/app.php` | Handler exception: `QueryException` & `ModelNotFoundException` jadi pesan ramah |
 | `app/Support/MemberCode.php` | Cek keunikan kode juga di `aq_users.member_code` |
+| `database/migrations/0001_01_01_000021_add_promo_price_and_hero_url.php` (baru) | Kolom `promo_price`/`promo_starts_at` + `image_url` hero, **memindahkan data harga lama** |
+| `app/Models/Plan.php` | `effective_price` otomatis memakai harga promo saat dalam rentang |
+| `app/Models/HeroSlide.php` | `image_url` dipakai lebih dulu supaya gambar dari admin terbaca |
+| `app/Http/Controllers/CheckoutController.php` | Harga & voucher memakai `effective_price` |
+| `resources/views/partials/pricing.blade.php`, `auth/register-wizard.blade.php`, `checkout/index.blade.php` | Tampilkan harga promo + harga coret dari harga normal |
 
 > **Wajib:** `letterhead-lampiran.jpg` harus ikut ter-deploy. Kalau tidak,
 > halaman lampiran akan tampil tanpa latar.
+
+### 1.2d Harga promo berperiode (perubahan arti kolom)
+
+Sebelumnya `aq_mst_plans` hanya punya `price` (harga promo) dan
+`compare_price` (harga coret). Sekarang dipisah supaya promo bisa dijadwalkan:
+
+| Kolom | Arti baru |
+|---|---|
+| `price` | Harga **normal** (dipakai saat tidak ada promo) |
+| `promo_price` | Harga promo (opsional) |
+| `promo_starts_at` | Awal promo (kosong = langsung berlaku) |
+| `promo_ends_at` | Akhir promo (kosong = tanpa batas) |
+| `compare_price` | Tidak dipakai lagi (dikosongkan migrasi) |
+
+Harga yang dipakai otomatis: `promo_price` kalau hari ini di dalam rentang,
+kalau tidak `price`.
+
+**Migrasi `000021` memindahkan data lama secara otomatis**: `price` lama
+(harga promo) dipindah ke `promo_price`, `compare_price` lama (harga normal)
+dipindah ke `price`. Setelah migrate, harga yang tampil **tidak berubah**.
+
+```bash
+php artisan migrate --force
+# Pastikan 0001_01_01_000021_add_promo_price_and_hero_url ... DONE
+```
+
+Cek hasilnya:
+
+```sql
+SELECT code, price, promo_price, promo_starts_at, promo_ends_at FROM aq_mst_plans;
+-- price = harga normal (lebih besar), promo_price = harga promo
+```
+
+### 1.2e Gambar hero dari admin
+
+Gambar hero di-upload dari admin (project sportainment) dan file fisiknya
+tersimpan di `public/assets/img/aqwa/hero/` **project sportainment**. Project
+aqwa tidak punya file itu, jadi kolom `image_url` menyimpan alamat lengkapnya
+dan `HeroSlide::image_url` memakai kolom itu lebih dulu.
+
+Kalau gambar hero tidak berubah setelah upload dari admin:
+
+```sql
+SELECT id, title, image, image_url FROM aq_mst_hero_slides;
+```
+
+Kalau `image_url` kosong, upload ulang dari admin (otomatis mengisi) atau isi
+manual dengan URL lengkap ke file di project sportainment.
 
 ### 1.2c Fitur lupa password
 
@@ -590,6 +643,9 @@ di `.env`, lalu `php artisan config:cache`.
 | Email lupa password tidak sampai | SMTP gagal / masuk spam | Cek `aq_email_logs` (`status = failed`), lihat bagian **4.5** |
 | "Email gagal dikirim" saat minta tautan | SMTP menolak | Cek kredensial `MAIL_*`, lihat bagian **4.5** |
 | Tautan reset "kedaluwarsa atau tidak valid" | Sudah lewat 60 menit atau sudah dipakai | Minta tautan baru dari `/lupa-password` |
+| Harga promo tidak dipakai | Migrasi `000021` belum jalan | `php artisan migrate --force` |
+| Harga tampil dobel / coret salah | Data lama belum dipindah | Jalankan migrasi `000021` |
+| Gambar hero tidak berubah | `image_url` kosong di `aq_mst_hero_slides` | Upload ulang dari admin, lihat **1.2e** |
 | Lampiran PDF tanpa latar | `letterhead-lampiran.jpg` tidak ter-deploy | Salin `public/assets/img/letterhead-lampiran.jpg` |
 | Latar PDF dobel / bocor ke lampiran | Cache view lama | `php artisan view:clear` |
 | QR tidak muncul di kartu | `gd` tanpa WebP | Install `php-gd` dengan WebP |

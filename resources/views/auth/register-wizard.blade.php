@@ -691,11 +691,11 @@
                   </span>
                   @if ($plan->is_promo_active)
                     <span class="wiz-plan-was">
-                      <span class="wiz-plan-strike">Rp{{ number_format($plan->compare_price, 0, ',', '.') }}</span>
+                      <span class="wiz-plan-strike">Rp{{ number_format($plan->normal_price, 0, ',', '.') }}</span>
                       <span class="wiz-plan-save">−{{ $plan->discount_percent }}%</span>
                     </span>
                   @endif
-                  <b>Rp{{ number_format($plan->price, 0, ',', '.') }}</b>
+                  <b>Rp{{ number_format($plan->effective_price, 0, ',', '.') }}</b>
                   <small>{{ $plan->duration_label }} &middot; Rp{{ number_format($plan->price_per_month, 0, ',', '.') }}/{{ $plan->price_unit }}</small>
                 </span>
               </label>
