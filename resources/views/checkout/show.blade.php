@@ -723,11 +723,12 @@
         </dl>
       </div>
 
-      @if ($order->orderPayments->count())
+      @php $paidRows = $order->orderPayments->where('status', 'paid'); @endphp
+      @if ($paidRows->count())
         <div class="ord-card">
           <p class="ord-label">Pembayaran</p>
           <dl class="ord-list">
-            @foreach ($order->orderPayments as $pay)
+            @foreach ($paidRows as $pay)
               <div>
                 <dt>
                   {{ $pay->method_label }}
