@@ -1387,10 +1387,6 @@
           Diundang teman? Masukkan nomor HP atau kode member temanmu.
           Voucher untuknya dikirim setelah pembayaranmu lunas.
         </p>
-        <p style="margin-top:6px;font-size:.72rem;line-height:1.5;color:var(--muted)">
-          Karyawan Yayasan Rabbani? Masukkan <strong>NIK</strong> (diawali <strong>Y</strong>,
-          mis. Y20140310004) untuk membayar dengan <strong>KPK</strong>. Hanya untuk paket 1 Bulan.
-        </p>
 
         {{-- DEKLARASI HUBUNGAN (KPK) --}}
         {{-- Sistem tidak menebak karyawan/keluarga dari urutan pendaftaran.
@@ -1412,8 +1408,8 @@
           </div>
 
           <p id="kpkRelationNote" style="margin:10px 0 0;font-size:.72rem;line-height:1.55;color:var(--muted)">
-            Admin memverifikasi memakai nama akun kamu ({{ auth()->user()?->name }}).
-            KPK baru bisa diverifikasi setelah hubungan ini disetujui admin.
+            Admin memverifikasi memakai nama akun kamu.
+            KPK baru bisa diverifikasi setelah disetujui admin.
           </p>
         </div>
       </div>
