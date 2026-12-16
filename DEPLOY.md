@@ -703,7 +703,8 @@ ke karyawan dilewati (dicatat di log).
 **Deklarasi hubungan (migration `0001_01_01_000030`):**
 
 Sistem **tidak lagi menebak** karyawan/keluarga dari urutan pendaftaran.
-Member menyatakan sendiri hubungannya saat checkout, lalu admin menyetujui.
+Member menyatakan sendiri hubungannya saat checkout (dropdown), lalu admin
+menyetujui. Nama tidak ditanyakan — admin memakai nama akun AQWA.
 Relasi baru berstatus `pending`; pembayaran KPK tidak bisa diverifikasi
 sampai admin menyetujui. Relasi yang ditolak tidak memakan kuota 2 akun.
 

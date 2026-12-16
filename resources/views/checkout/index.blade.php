@@ -1400,7 +1400,7 @@
             Hubungan dengan pemilik NIK
           </p>
 
-          <div class="field" style="margin-bottom:10px">
+          <div class="field" style="margin-bottom:0">
             <label for="employeeRelation" style="font-size:.72rem">Siapa kamu bagi pemilik NIK?</label>
             <select id="employeeRelation" name="employee_relation"
                     style="width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:.85rem">
@@ -1411,17 +1411,9 @@
             </select>
           </div>
 
-          <div class="field" style="margin-bottom:0">
-            <label for="employeeDeclaredName" style="font-size:.72rem">Nama lengkap sesuai KTP / kartu keluarga</label>
-            <input type="text" id="employeeDeclaredName" name="employee_declared_name"
-                   value="{{ old('employee_declared_name') }}" maxlength="150"
-                   placeholder="Nama yang akan dicek admin"
-                   style="width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:.85rem">
-          </div>
-
           <p id="kpkRelationNote" style="margin:10px 0 0;font-size:.72rem;line-height:1.55;color:var(--muted)">
-            Data ini dipakai admin untuk memverifikasi. KPK baru bisa diverifikasi
-            setelah hubungan kamu disetujui admin.
+            Admin memverifikasi memakai nama akun kamu ({{ auth()->user()?->name }}).
+            KPK baru bisa diverifikasi setelah hubungan ini disetujui admin.
           </p>
         </div>
       </div>
@@ -1550,7 +1542,6 @@
   var kpkRelationBox = document.getElementById('kpkRelationBox');
   var kpkRelationNote = document.getElementById('kpkRelationNote');
   var employeeRelation = document.getElementById('employeeRelation');
-  var employeeDeclaredName = document.getElementById('employeeDeclaredName');
 
   function kpkAllowed() {
     if (!appliedKpk) return false;
@@ -1571,19 +1562,8 @@
 
     if (show) {
       if (employeeRelation) employeeRelation.required = true;
-      if (employeeDeclaredName) {
-        employeeDeclaredName.required = true;
-
-        // Bantu isi: kalau member memilih "diri sendiri", nama akun biasanya
-        // sama dengan nama KTP. Tetap bisa diubah.
-        if (!employeeDeclaredName.value) {
-          var accountName = @json(auth()->user()?->name);
-          if (accountName) employeeDeclaredName.value = accountName;
-        }
-      }
     } else {
       if (employeeRelation) employeeRelation.required = false;
-      if (employeeDeclaredName) employeeDeclaredName.required = false;
     }
 
     // Akun yang sudah terhubung: tampilkan statusnya, jangan minta deklarasi.

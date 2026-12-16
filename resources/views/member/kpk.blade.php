@@ -37,7 +37,7 @@
         <li>Klik <strong>Perpanjang / Beli Paket</strong> di atas.</li>
         <li>Pilih paket <strong>1 Bulan</strong> (KPK hanya untuk paket ini).</li>
         <li>Masukkan <strong>NIK</strong> kamu (diawali <strong>Y</strong>, mis. Y20140310004) di kolom kode voucher.</li>
-        <li>Pilih hubungan kamu dengan pemilik NIK, lalu isi nama sesuai KTP.</li>
+        <li>Pilih hubungan kamu dengan pemilik NIK (diri sendiri atau keluarga).</li>
         <li>Tunggu admin menyetujui relasi. Setelah disetujui, pembayaran KPK bisa diverifikasi.</li>
       </ol>
     </div>
@@ -68,8 +68,8 @@
         <strong style="font-size:.9rem">{{ $link->relationLabel() }}</strong>
       </div>
       <div style="padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff">
-        <small style="display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Nama dideklarasikan</small>
-        <strong style="font-size:.9rem">{{ $link->declared_name ?? '—' }}</strong>
+        <small style="display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Nama akun</small>
+        <strong style="font-size:.9rem">{{ auth()->user()->name }}</strong>
       </div>
     </div>
 

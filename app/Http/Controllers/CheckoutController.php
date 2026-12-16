@@ -296,7 +296,6 @@ class CheckoutController extends Controller
 
             // Deklarasi hubungan untuk KPK (wajib kalau memakai NIK).
             'employee_relation' => ['nullable', 'string', 'in:'.implode(',', array_keys(\App\Models\EmployeeLink::relationLabels()))],
-            'employee_declared_name' => ['nullable', 'string', 'max:150'],
 
             // Tanggal kunjungan hanya untuk paket visit (ditentukan sistem)
             'visit_date' => ['nullable', 'date'],
@@ -477,7 +476,6 @@ class CheckoutController extends Controller
                 // Deklarasi hubungan wajib: sistem tidak lagi menebak
                 // karyawan/keluarga dari urutan pendaftaran.
                 $relation = (string) ($data['employee_relation'] ?? '');
-                $declaredName = trim((string) ($data['employee_declared_name'] ?? ''));
 
                 if ($relation === '') {
                     throw ValidationException::withMessages([
@@ -485,17 +483,10 @@ class CheckoutController extends Controller
                     ]);
                 }
 
-                if ($declaredName === '') {
-                    throw ValidationException::withMessages([
-                        'employee_declared_name' => 'Isi nama sesuai KTP/kartu keluarga untuk verifikasi admin.',
-                    ]);
-                }
-
                 // KPK selalu tunai di muka (tanpa payment gateway).
                 $data['payment_type'] = 'cash';
                 $data['payment_method_code'] = 'kpk';
                 $data['employee_relation'] = $relation;
-                $data['employee_declared_name'] = $declaredName;
             } else {
                 $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
 
@@ -585,7 +576,6 @@ class CheckoutController extends Controller
                     $employee,
                     $employeeEmail,
                     (string) ($data['employee_relation'] ?? 'self'),
-                    $data['employee_declared_name'] ?? null,
                 );
             }
 

@@ -218,6 +218,10 @@ class EmployeeService
      *
      * Relasi baru selalu berstatus pending sampai admin menyetujui.
      * Aman dipanggil berulang (idempotent) untuk perpanjangan.
+     *
+     * Nama TIDAK ditanyakan ke member: admin memakai nama akun AQWA sebagai
+     * pembanding. Untuk hubungan "diri sendiri", nama akun dibandingkan
+     * otomatis dengan nama di hr_karyawan sebagai sinyal tambahan.
      */
     public function link(
         User $user,
@@ -225,7 +229,6 @@ class EmployeeService
         ?object $employee = null,
         ?string $email = null,
         string $relation = 'self',
-        ?string $declaredName = null,
     ): ?EmployeeLink {
         $nik = $this->normalizeNik($nik);
 
@@ -237,8 +240,14 @@ class EmployeeService
             ? $relation
             : 'self';
 
-        $declaredName = $this->cleanName($declaredName) ?: $this->cleanName($user->name);
-        $nameMatch = $this->matchName($declaredName, $employee->nama ?? null);
+        // Nama akun dipakai sebagai nama deklarasi (tidak ada input terpisah).
+        $declaredName = $this->cleanName($user->name);
+
+        // Perbandingan nama hanya bermakna kalau member mengaku sebagai
+        // karyawan itu sendiri. Untuk keluarga, nama pasti berbeda.
+        $nameMatch = $relation === 'self'
+            ? $this->matchName($declaredName, $employee->nama ?? null)
+            : null;
 
         $existing = EmployeeLink::where('user_id', $user->id)->first();
 

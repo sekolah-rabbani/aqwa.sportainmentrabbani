@@ -109,4 +109,20 @@ class EmployeeLink extends Model
     {
         return $this->relation === 'self';
     }
+
+    /**
+     * Label hasil pencocokan nama (alat bantu admin).
+     *
+     * null berarti tidak relevan — hanya dihitung untuk hubungan
+     * "diri sendiri", karena nama keluarga pasti berbeda dari nama karyawan.
+     */
+    public function nameMatchLabel(): string
+    {
+        return match ($this->name_match) {
+            'exact' => 'Sama persis',
+            'similar' => 'Mirip',
+            'different' => 'Berbeda',
+            default => 'Tidak relevan',
+        };
+    }
 }
