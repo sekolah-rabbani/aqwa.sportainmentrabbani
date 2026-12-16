@@ -101,9 +101,57 @@ class NotificationService
         }, 'order.created.telegram', $order->id);
     }
 
-    public function paymentClaimed(Order $order): void
+    /**
+     * Beri tahu email karyawan bahwa NIK-nya dipakai untuk pendaftaran KPK.
+     *
+     * Dilewati kalau karyawan tidak punya email di mst_email_karyawan —
+     * sesuai kesepakatan, pendaftaran tetap boleh jalan.
+     */
+    public function employeeNikUsed(Order $order): void
     {
         $order->loadMissing('user', 'plan');
+
+        $email = trim((string) $order->employee_email);
+
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Log::info('KPK: email karyawan tidak tersedia, notifikasi dilewati', [
+                'order_id' => $order->id,
+                'nik' => $order->employee_nik,
+            ]);
+
+            return;
+        }
+
+        $this->safe(function () use ($order, $email) {
+            $this->mail->sendRaw(
+                $email,
+                new \App\Mail\EmployeeNikUsedMail(
+                    $order,
+                    (string) ($order->employee_name ?? 'Karyawan'),
+                    (string) $order->employee_nik,
+                ),
+                'employee-nik-used'
+            );
+        }, 'employee.nik.used.email', $order->id);
+
+        $this->safe(function () use ($order) {
+            $this->telegram->toAdmin(implode("\n", [
+                '<b>🏦 Pendaftaran KPK</b>',
+                '',
+                '<b>NIK</b>: '.$this->telegram->escape((string) $order->employee_nik),
+                '<b>Karyawan</b>: '.$this->telegram->escape((string) $order->employee_name),
+                '<b>Pendaftar</b>: '.$this->telegram->escape((string) $order->user?->name),
+                '<b>Paket</b>: '.$this->telegram->escape((string) $order->plan?->name),
+                '<b>Nilai</b>: Rp'.number_format((int) $order->total, 0, ',', '.'),
+                '<b>Periode</b>: '.$this->telegram->escape((string) $order->kpk_period),
+                '',
+                '<i>'.$this->now().'</i>',
+            ]), 'order.kpk.telegram');
+        }, 'order.kpk.telegram', $order->id);
+    }
+
+    public function paymentClaimed(Order $order): void
+    {        $order->loadMissing('user', 'plan');
 
         $this->safe(function () use ($order) {
             $this->telegram->toAdmin(implode("\n", [

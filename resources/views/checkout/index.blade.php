@@ -210,11 +210,13 @@
   .co-acc-logo--manual { color: #8a5a00; }
   .co-acc-logo--qris_static { color: #b3261e; }
   .co-acc-logo--cash { color: #1c6b3a; }
+  .co-acc-logo--kpk { color: #5b3fa8; }
   .co-acc-item.is-open .co-acc-logo--va,
   .co-acc-item.is-open .co-acc-logo--ewallet,
   .co-acc-item.is-open .co-acc-logo--qris,
   .co-acc-item.is-open .co-acc-logo--manual,
   .co-acc-item.is-open .co-acc-logo--qris_static,
+  .co-acc-item.is-open .co-acc-logo--kpk,
   .co-acc-item.is-open .co-acc-logo--cash { color: var(--yellow); }
 
   .co-acc-main { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -232,6 +234,11 @@
   .co-acc-tag--instant { background: #e6f6ec; color: #1c6b3a; }
   .co-acc-tag--manual { background: #fff4e0; color: #8a5a00; }
   .co-acc-tag--cash { background: #e6f6ec; color: #1c6b3a; }
+  .co-acc-tag--kpk { background: #efe9fb; color: #5b3fa8; }
+
+  /* Metode lain dikunci saat KPK aktif */
+  .co-acc-item.is-locked { opacity: .45; pointer-events: none; }
+  .co-acc-item.is-locked .co-acc-head { cursor: not-allowed; }
   .co-note {
     padding: 12px 14px;
     border-radius: 12px;
@@ -1087,6 +1094,41 @@
 
         <div class="co-acc" id="coAcc">
 
+          {{-- ============ KPK (Kredit Pembelanjaan Karyawan) ============ --}}
+          {{-- Hanya muncul kalau NIK karyawan aktif sudah diterapkan DAN paket
+               yang dipilih adalah 1 Bulan. Diatur oleh JS. --}}
+          <div class="co-acc-item" id="coAccKpk" data-acc="kpk" data-type="kpk" data-method-code="kpk" hidden>
+            <button type="button" class="co-acc-head" aria-expanded="false">
+              <span class="co-acc-logo co-acc-logo--kpk">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h5"/><circle cx="17.5" cy="15" r="1.6"/></svg>
+              </span>
+              <span class="co-acc-main">
+                <span class="co-acc-name">KPK &mdash; Kredit Pembelanjaan Karyawan</span>
+                <span class="co-acc-meta" id="coKpkMeta">Ditanggung Yayasan &middot; dipotong dari gaji</span>
+              </span>
+              <span class="co-acc-tag co-acc-tag--kpk">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+                Karyawan
+              </span>
+              <span class="co-acc-chevron" aria-hidden="true"></span>
+            </button>
+
+            <div class="co-acc-body">
+              <div class="co-acc-inner">
+                <p class="co-acc-note" style="margin:0;">
+                  Pembayaran ditanggung <strong>Yayasan Rabbani</strong> dan dipotong dari gaji karyawan
+                  pada bulan berikutnya. Setelah klik <strong>Buat pesanan</strong>, kamu mendapat halaman
+                  pesanan berisi <strong>QR code</strong> dan data pendaftaran untuk diverifikasi petugas.
+                  Membership aktif setelah verifikasi.
+                </p>
+                <p class="co-acc-note" style="margin:8px 0 0;font-size:.74rem;">
+                  KPK hanya untuk paket <strong>1 Bulan</strong> dan tidak bisa digabung dengan voucher.
+                  Bulan berikutnya perlu checkout ulang, atau dibantu admin AQWA.
+                </p>
+              </div>
+            </div>
+          </div>
+
           {{-- ============ BAYAR DI TEMPAT ============ --}}
           @if ($cashUsable->count())
             <div class="co-acc-item"
@@ -1330,9 +1372,9 @@
       </dl>
 
       <div class="co-voucher">
-        <label class="co-voucher-label" for="voucherInput">Punya kode voucher atau referral?</label>
+        <label class="co-voucher-label" for="voucherInput">Punya kode voucher, referral, atau NIK karyawan?</label>
         <div class="co-voucher-row">
-          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER / NO. HP TEMAN"
+          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER / NO. HP TEMAN / NIK"
                  autocomplete="off" spellcheck="false" maxlength="60">
           <button type="button" id="voucherApply">Pakai</button>
         </div>
@@ -1344,6 +1386,10 @@
         <p style="margin-top:8px;font-size:.72rem;line-height:1.5;color:var(--muted)">
           Diundang teman? Masukkan nomor HP atau kode member temanmu.
           Voucher untuknya dikirim setelah pembayaranmu lunas.
+        </p>
+        <p style="margin-top:6px;font-size:.72rem;line-height:1.5;color:var(--muted)">
+          Karyawan Yayasan Rabbani? Masukkan <strong>NIK</strong> (diawali <strong>Y</strong>, mis. Y20140310004)
+          untuk membayar dengan <strong>KPK</strong>. Hanya untuk paket 1 Bulan.
         </p>
       </div>
 
@@ -1453,6 +1499,82 @@
   var voucherRemove = document.getElementById('voucherRemove');
 
   var appliedVoucher = null;
+
+  /*
+   * ---------- KPK (Kredit Pembelanjaan Karyawan) ----------
+   *
+   * Aturan: KPK hanya boleh dipakai kalau
+   *   1. NIK karyawan aktif sudah diterapkan, DAN
+   *   2. paket yang dipilih adalah 1 Bulan.
+   *
+   * Kalau dua syarat itu terpenuhi, KPK menjadi SATU-SATUNYA metode
+   * pembayaran yang bisa dipilih. Selain itu KPK disembunyikan.
+   */
+  var appliedKpk = null; // { code, employee_name, employee_email }
+  var kpkItem = document.getElementById('coAccKpk');
+  var kpkMeta = document.getElementById('coKpkMeta');
+  var kpkSyncing = false;
+
+  function kpkAllowed() {
+    if (!appliedKpk) return false;
+    var plan = currentPlan();
+    return !!(plan && !plan.is_visit && Number(plan.months) === 1);
+  }
+
+  /**
+   * Tampilkan/sembunyikan KPK dan kunci metode pembayaran lain.
+   *
+   * Tidak memanggil update() supaya tidak terjadi rekursi
+   * (update -> syncKpk -> update -> ...).
+   */
+  function syncKpk() {
+    if (!kpkItem || kpkSyncing) return;
+
+    kpkSyncing = true;
+
+    try {
+      var allowed = kpkAllowed();
+      kpkItem.hidden = !allowed;
+
+      if (kpkMeta && appliedKpk) {
+        kpkMeta.textContent = 'NIK ' + appliedKpk.code
+          + (appliedKpk.employee_name ? ' — ' + appliedKpk.employee_name : '')
+          + ' · dipotong dari gaji';
+      }
+
+      // Metode lain tidak boleh dipakai selama KPK aktif.
+      accItems.forEach(function (item) {
+        if (item.dataset.type === 'kpk') return;
+        item.classList.toggle('is-locked', allowed);
+        var head = item.querySelector('.co-acc-head');
+        if (head) head.disabled = allowed;
+      });
+
+      if (allowed) {
+        // Paksa KPK terpilih (silent: jangan panggil update()).
+        accOpen = 'kpk';
+        accItems.forEach(function (item) {
+          var on = item.dataset.acc === 'kpk';
+          item.classList.toggle('is-open', on);
+          var head = item.querySelector('.co-acc-head');
+          if (head) head.setAttribute('aria-expanded', String(on));
+        });
+        if (methodCodeInput) methodCodeInput.value = 'kpk';
+        setPaymentType('cash');
+      } else if (accOpen === 'kpk') {
+        // KPK tidak lagi boleh (mis. paket diganti) -> tutup tanpa update().
+        accOpen = null;
+        accItems.forEach(function (item) {
+          item.classList.remove('is-open');
+          var head = item.querySelector('.co-acc-head');
+          if (head) head.setAttribute('aria-expanded', 'false');
+        });
+        if (methodCodeInput) methodCodeInput.value = '';
+      }
+    } finally {
+      kpkSyncing = false;
+    }
+  }
   var csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value;
 
@@ -1493,6 +1615,8 @@
     if (item.dataset.type === 'tripay') return 'tripay';
     if (item.dataset.type === 'qris') return 'qris_static';
     if (item.dataset.type === 'cash') return 'cash';
+    // KPK juga tanpa payment gateway, jadi memakai payment_type 'cash'.
+    if (item.dataset.type === 'kpk') return 'cash';
     return 'manual';
   }
 
@@ -1510,6 +1634,12 @@
    */
   function resolveMethodCode(item) {
     if (!item) return '';
+
+    // KPK selalu memakai kode 'kpk' supaya rekap HCD bisa memisahkan dari
+    // pembayaran tunai biasa.
+    if (item.dataset.type === 'kpk') {
+      return 'kpk';
+    }
 
     // Cash selalu memakai kode 'cash', bukan kode bank yang mungkin
     // terlanjur terpilih di accordion lain.
@@ -1639,6 +1769,10 @@
     if (initial && accItemOf(initial) && !accItemOf(initial).classList.contains('is-disabled')) {
       openAcc(initial, true);
     }
+
+    // KPK belum aktif saat halaman dibuka (NIK belum diterapkan), jadi
+    // pastikan accordion KPK tersembunyi dan metode lain tidak terkunci.
+    syncKpk();
   })();
 
   function adminFee(amount) {
@@ -1825,7 +1959,9 @@
       sumFeeRow.style.display = 'none';
       sumCodeRow.style.display = 'none';
       sumTotal.textContent = rupiah(afterDiscount);
-      sumNote.textContent = 'Bayar tunai di resepsionis. Tunjukkan QR code pada halaman pesanan untuk verifikasi di tempat.';
+      sumNote.textContent = kpkAllowed()
+        ? 'Pembayaran lewat KPK — ditanggung Yayasan Rabbani dan dipotong dari gaji. Tunjukkan QR code pada halaman pesanan untuk verifikasi petugas.'
+        : 'Bayar tunai di resepsionis. Tunjukkan QR code pada halaman pesanan untuk verifikasi di tempat.';
     } else {
       sumCodeRow.style.display = 'none';
 
@@ -1857,6 +1993,9 @@
       }
       el.textContent = f > 0 ? '+ ' + rupiah(f) : 'tanpa biaya admin';
     });
+
+    // Jaga konsistensi tampilan KPK setiap kali ringkasan dihitung ulang.
+    syncKpk();
   }
 
   function showVoucherMsg(text, ok) {
@@ -1888,6 +2027,44 @@
           return;
         }
 
+        // NIK karyawan (KPK): tidak memberi potongan, tapi mengaktifkan
+        // metode pembayaran KPK dan mengunci metode lain.
+        if (res.data.kind === 'kpk') {
+          appliedKpk = {
+            code: res.data.code,
+            employee_name: res.data.employee_name || null,
+            employee_email: res.data.employee_email || null
+          };
+          appliedVoucher = null;
+          voucherInput.value = res.data.code;
+          voucherAppliedCode.textContent = res.data.label;
+          voucherApplied.hidden = false;
+          showVoucherMsg(res.data.message || 'NIK karyawan aktif.', true);
+
+          // Kalau paketnya bukan 1 Bulan, pindahkan otomatis ke paket 1 Bulan
+          // supaya user langsung bisa memakai KPK.
+          if (!res.data.monthly_plan) {
+            var monthly = plans.find(function (p) {
+              return !p.is_visit && Number(p.months) === 1;
+            });
+
+            if (monthly) {
+              var radio = form.querySelector('input[name="plan"][value="' + monthly.code + '"]');
+              if (radio) radio.checked = true;
+
+              showVoucherMsg(
+                'NIK karyawan aktif. Paket otomatis dipindah ke ' + monthly.name
+                + ' karena KPK hanya berlaku untuk paket 1 Bulan.',
+                true
+              );
+            }
+          }
+
+          syncKpk();
+          update();
+          return;
+        }
+
         // Kode referral: tidak memberi potongan, tapi tetap disimpan
         // supaya voucher untuk pengajak dikirim setelah lunas.
         if (res.data.kind === 'referral') {
@@ -1913,9 +2090,11 @@
 
   function removeVoucher() {
     appliedVoucher = null;
+    appliedKpk = null;
     voucherInput.value = '';
     voucherApplied.hidden = true;
     clearVoucherMsg();
+    syncKpk();
     update();
   }
 
@@ -1941,6 +2120,7 @@
   form.addEventListener('change', function (e) {
     if (e.target.name === 'plan') {
       if (appliedVoucher) { appliedVoucher = null; voucherApplied.hidden = true; clearVoucherMsg(); }
+      syncKpk();
       update();
     }
     if (e.target.name === 'payment_type' || e.target.name === 'method') update();

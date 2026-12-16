@@ -7,6 +7,7 @@
   $isQris = $order->payment_type === 'qris_static';
   $isTripay = $order->payment_type === 'tripay';
   $isCash = $order->payment_type === 'cash';
+  $isKpk = (bool) $order->is_kpk;
   $isUnpaid = $order->status === 'unpaid';
   $isVisit = (bool) ($order->plan?->is_visit);
 
@@ -22,9 +23,9 @@
   $totalText = 'Rp' . number_format($order->total, 0, ',', '.');
   $codeText = str_pad((string) $order->unique_code, 3, '0', STR_PAD_LEFT);
 
-  // QR code untuk verifikasi bayar di tempat
+  // QR code untuk verifikasi bayar di tempat / KPK
   $checkinQr = null;
-  if ($isCash && $order->checkin_code) {
+  if (($isCash || $isKpk) && $order->checkin_code) {
       $checkinQr = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
           ->size(260)
           ->margin(0)
@@ -223,6 +224,13 @@
       radial-gradient(120% 130% at 100% 0%, rgba(41,185,140,.22), transparent 58%),
       radial-gradient(90% 110% at 0% 100%, rgba(96,84,232,.3), transparent 62%);
   }
+
+  /* ---------- KPK ---------- */
+  .pay-panel--kpk {
+    background-image:
+      radial-gradient(120% 130% at 100% 0%, rgba(139,92,246,.3), transparent 58%),
+      radial-gradient(90% 110% at 0% 100%, rgba(96,84,232,.34), transparent 62%);
+  }
   .cash-qr {
     display: flex; flex-direction: column; align-items: center; gap: 10px;
     padding: clamp(18px, 2.4vw, 24px);
@@ -371,8 +379,89 @@
 
   <div class="ord-grid">
     <div>
+      {{-- ============ KPK (Kredit Pembelanjaan Karyawan) ============ --}}
+      @if ($isKpk && $isUnpaid)
+        <div class="pay-panel pay-panel--kpk">
+          <div class="pay-panel-top">
+            <p class="pay-kicker">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h5"/></svg>
+              KPK &mdash; Kredit Pembelanjaan Karyawan
+            </p>
+
+            <div class="pay-method">
+              <div>
+                <p class="pay-method-name">Ditanggung Yayasan Rabbani</p>
+                <p class="pay-method-sub">Dipotong dari gaji karyawan bulan berikutnya</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="cash-qr">
+            @if ($checkinQr)
+              <div class="cash-qr-box">{!! $checkinQr !!}</div>
+            @endif
+            <p class="cash-qr-code">{{ $order->checkin_code }}</p>
+            <p class="cash-qr-hint">Tunjukkan QR ini ke petugas AQWA untuk verifikasi pendaftaran KPK.</p>
+          </div>
+
+          <div class="pay-amount">
+            <div>
+              <p class="pay-amount-label">Nilai dibebankan ke KPK</p>
+              <p class="pay-amount-value">{{ $totalText }}</p>
+            </div>
+          </div>
+
+          <p class="pay-note">
+            Membership aktif setelah petugas memverifikasi. Nilai ini akan disetorkan
+            ke HCD untuk dipotong dari gaji. Bulan berikutnya perlu checkout ulang
+            atau dibantu admin AQWA.
+          </p>
+        </div>
+
+        {{-- Data pendaftaran + data karyawan untuk verifikasi KPK --}}
+        <div class="ord-card" style="margin-top:var(--tight);">
+          <p class="ord-label">Data pendaftaran</p>
+          <dl class="ord-list">
+            <div><dt>Nama</dt><dd>{{ $user->name ?? '—' }}</dd></div>
+            <div><dt>Email</dt><dd>{{ $user->email ?? '—' }}</dd></div>
+            <div><dt>WhatsApp</dt><dd>{{ $user->phone ?? '—' }}</dd></div>
+            <div><dt>Jenis kelamin</dt><dd>{{ $user->gender === 'ikhwan' ? 'Laki-laki' : ($user->gender === 'akhwat' ? 'Perempuan' : '—') }}</dd></div>
+            <div><dt>Kontak darurat</dt><dd>{{ $user->emergency_name ?? '—' }} ({{ $user->emergency_relation ?? '—' }}) &middot; {{ $user->emergency_phone ?? '—' }}</dd></div>
+            <div><dt>Paket</dt><dd>{{ $order->plan->name }}</dd></div>
+            <div><dt>Kode check-in</dt><dd>{{ $order->checkin_code }}</dd></div>
+          </dl>
+
+          <p class="ord-label" style="margin-top:18px;">Data karyawan (KPK)</p>
+          <dl class="ord-list">
+            <div><dt>NIK</dt><dd><strong>{{ $order->employee_nik }}</strong></dd></div>
+            <div><dt>Nama karyawan</dt><dd>{{ $order->employee_name ?? '—' }}</dd></div>
+            <div><dt>Email karyawan</dt><dd>{{ $order->employee_email ?? 'Belum terdaftar di HR' }}</dd></div>
+            <div><dt>Periode tagihan</dt><dd>{{ $order->kpk_period ?? '—' }}</dd></div>
+          </dl>
+
+          <p class="ord-help" style="margin-top:14px;">
+            Tunjukkan halaman ini (atau QR di atas) ke petugas AQWA Gym untuk verifikasi pendaftaran KPK.
+          </p>
+
+          @if (auth()->user()?->is_admin)
+            <form method="POST" action="{{ route('checkout.verifyCash', $order->reference) }}" style="margin-top:14px;">
+              @csrf
+              <label class="claim-field">
+                <span>Nama petugas verifikasi</span>
+                <input type="text" name="verified_by_name" value="{{ auth()->user()->name }}" required>
+              </label>
+              <label class="claim-field">
+                <span>Catatan <em>(opsional)</em></span>
+                <textarea name="note" placeholder="Contoh: diverifikasi untuk KPK">{{ $order->admin_note }}</textarea>
+              </label>
+              <button class="btn btn-solid btn-block" type="submit">Verifikasi Pembayaran KPK</button>
+            </form>
+          @endif
+        </div>
+      @endif
+
       {{-- ============ BAYAR DI TEMPAT (CASH) ============ --}}
-      @if ($isCash && $isUnpaid)
+      @if ($isCash && ! $isKpk && $isUnpaid)
         <div class="pay-panel pay-panel--cash">
           <div class="pay-panel-top">
             <p class="pay-kicker">
@@ -618,7 +707,7 @@
       @endif
 
       {{-- ============ KONFIRMASI ============ --}}
-      @if ($isUnpaid && ! $isTripay && ! $isCash)
+      @if ($isUnpaid && ! $isTripay && ! $isCash && ! $isKpk)
         <div class="ord-card">
           <p class="ord-label">Konfirmasi pembayaran</p>
 
@@ -691,10 +780,24 @@
           <p style="margin:0 0 16px;font-size:.9rem;line-height:1.6;color:var(--body);">
             @if ($isVisit)
               Kunjungan kamu sudah terverifikasi. Tunjukkan kode check-in di resepsionis saat datang.
+            @elseif ($isKpk)
+              Membership kamu sudah aktif. Nilai membership ini dibebankan ke
+              <strong>KPK</strong> dan akan dipotong dari gaji karyawan pada bulan berikutnya.
             @else
               Membership kamu sudah aktif. Kartu member bisa dilihat di dashboard.
             @endif
           </p>
+
+          @if ($isKpk)
+            <dl class="ord-list" style="margin-bottom:16px">
+              <div><dt>Metode</dt><dd>KPK (Kredit Pembelanjaan Karyawan)</dd></div>
+              <div><dt>NIK</dt><dd><strong>{{ $order->employee_nik }}</strong></dd></div>
+              <div><dt>Nama karyawan</dt><dd>{{ $order->employee_name ?? '—' }}</dd></div>
+              <div><dt>Periode tagihan</dt><dd>{{ $order->kpk_period ?? '—' }}</dd></div>
+              <div><dt>Nilai dibebankan</dt><dd>{{ $totalText }}</dd></div>
+            </dl>
+          @endif
+
           <a class="btn btn-solid btn-block" href="{{ route('dashboard') }}">Buka dashboard</a>
         </div>
       @endif

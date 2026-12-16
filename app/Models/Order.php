@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\PaymentMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,10 @@ class Order extends Model
         'amount_note',
         'status',
         'payment_method',
+        'employee_nik',
+        'employee_name',
+        'employee_email',
+        'kpk_period',
         'payment_channel',
         'tripay_reference',
         'checkout_url',
@@ -160,6 +165,35 @@ class Order extends Model
     public function getIsCashAttribute(): bool
     {
         return $this->payment_type === 'cash';
+    }
+
+    /**
+     * Pesanan dibayar lewat KPK (Kredit Pembelanjaan Karyawan).
+     *
+     * KPK memakai payment_type 'cash' (tanpa payment gateway) tapi metode
+     * 'kpk', jadi pengecekannya lewat kolom employee_nik.
+     */
+    public function getIsKpkAttribute(): bool
+    {
+        return $this->employee_nik !== null && $this->employee_nik !== '';
+    }
+
+    /**
+     * Label metode pembayaran untuk tampilan.
+     */
+    public function getPaymentMethodLabelAttribute(): string
+    {
+        if ($this->is_kpk) {
+            return 'KPK (Kredit Pembelanjaan Karyawan)';
+        }
+
+        return match ($this->payment_method) {
+            'cash' => 'Bayar di Tempat',
+            'qris_static' => 'QRIS',
+            null, '' => $this->payment_type === 'tripay' ? 'Payment Gateway' : 'Transfer Manual',
+            default => (string) (PaymentMethod::where('code', $this->payment_method)->value('name')
+                ?? ucfirst(str_replace('_', ' ', (string) $this->payment_method))),
+        };
     }
 
     public function getIsVisitAttribute(): bool

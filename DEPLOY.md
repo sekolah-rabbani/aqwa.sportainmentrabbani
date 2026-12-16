@@ -652,6 +652,51 @@ Folder yang **harus writable**:
 | `0001_01_01_000018_backfill_member_documents` | **Backfill** lampiran lama |
 | `0001_01_01_000019_add_image_urls` | Kolom `signature_url`, `member_photo_url` |
 | `0001_01_01_000020_clean_invalid_member_photos` | **Bersihkan foto member tidak valid** (lihat 6.4) |
+| `0001_01_01_000029_add_employee_kpk` | **KPK karyawan**: tabel `aq_employee_links`, kolom KPK di `aq_orders`, metode bayar `kpk` |
+
+### 6.1b KPK (Kredit Pembelanjaan Karyawan)
+
+Fitur baru: karyawan Yayasan Rabbani bisa membayar membership **1 Bulan**
+dengan KPK (dipotong dari gaji). Syaratnya:
+
+- NIK karyawan aktif (`hr_karyawan.kontrak = 1`) di database internal HR.
+- Paket yang dipilih **1 Bulan** (paket lain tidak bisa KPK).
+- Satu NIK maksimal **2 akun AQWA** (karyawan + 1 keluarga).
+- KPK tidak bisa digabung dengan voucher/referral (harga penuh).
+
+**Wajib: tambahkan koneksi database internal di `.env` production.**
+
+```dotenv
+DB_INTERNAL_CONNECTION=mysql
+DB_INTERNAL_HOST=127.0.0.1
+DB_INTERNAL_PORT=3306
+DB_INTERNAL_DATABASE=sistem_sekolah_new
+DB_INTERNAL_USERNAME=...
+DB_INTERNAL_PASSWORD=...
+```
+
+Koneksi ini **hanya untuk baca** (`hr_karyawan`, `mst_email_karyawan`).
+Jangan pernah menjalankan `migrate`/`db:wipe` dengan `--database=internal`.
+
+Setelah mengubah `.env`:
+
+```bash
+php artisan config:clear
+php artisan config:cache
+```
+
+Cek koneksi:
+
+```bash
+php artisan tinker --execute="dump(DB::connection('internal')->table('hr_karyawan')->count());"
+```
+
+Kalau koneksi gagal, checkout dengan NIK akan menampilkan pesan
+"Data karyawan sedang tidak bisa diakses" — alur lain tetap normal.
+
+**Catatan data:** hanya sebagian karyawan punya email di `mst_email_karyawan`.
+Kalau email tidak ada, pendaftaran KPK tetap boleh jalan dan email notifikasi
+ke karyawan dilewati (dicatat di log).
 
 ### 6.2 Migrasi lama yang tabelnya sudah ada
 

@@ -164,6 +164,11 @@ class CheckoutController extends Controller
 
     /**
      * Cek voucher via AJAX (dipakai halaman checkout).
+     *
+     * Kolom yang sama dipakai untuk tiga hal:
+     *  - kode voucher (potongan langsung)
+     *  - kode referral (nomor HP / kode member pengajak)
+     *  - NIK karyawan (KPK — Kredit Pembelanjaan Karyawan)
      */
     public function checkVoucher(Request $request): \Illuminate\Http\JsonResponse
     {
@@ -174,6 +179,35 @@ class CheckoutController extends Controller
 
         $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
         $user = $request->user();
+        $employees = app(\App\Services\EmployeeService::class);
+
+        // 0. NIK karyawan? Dicek lebih dulu karena bentuknya khas (Y + angka)
+        //    dan tidak mungkin bentrok dengan kode voucher/referral.
+        if ($employees->looksLikeNik($data['code'])) {
+            $auth = $employees->authorize($data['code'], $user);
+
+            if (! $auth['ok']) {
+                return response()->json(['ok' => false, 'message' => $auth['message']], 422);
+            }
+
+            $employee = $auth['employee'];
+            $isMonthly = $this->isMonthlyPlan($plan);
+
+            return response()->json([
+                'ok' => true,
+                'kind' => 'kpk',
+                'code' => $employees->normalizeNik($data['code']),
+                'label' => 'KPK — '.($employee->nama ?? 'Karyawan'),
+                'discount' => 0,
+                'discount_text' => 'Rp0',
+                'employee_name' => $employee->nama ?? null,
+                'employee_email' => $auth['email'],
+                'monthly_plan' => $isMonthly,
+                'message' => $isMonthly
+                    ? 'NIK karyawan aktif. Pembayaran memakai KPK (ditanggung Yayasan, dipotong dari gaji).'
+                    : 'NIK karyawan aktif, tapi KPK hanya untuk paket 1 Bulan. Paket yang kamu pilih tidak bisa memakai KPK.',
+            ]);
+        }
 
         // 1. Coba sebagai kode voucher dulu.
         $result = $this->vouchers->validate($data['code'], $plan->effective_price, $user);
@@ -218,6 +252,17 @@ class CheckoutController extends Controller
             : $result['message'];
 
         return response()->json(['ok' => false, 'message' => $message], 422);
+    }
+
+    /**
+     * Apakah paket ini "1 Bulan" (satu-satunya paket yang boleh memakai KPK)?
+     *
+     * Dicek dari durasi, bukan dari kode paket, supaya tetap benar kalau
+     * kode paketnya diubah admin.
+     */
+    protected function isMonthlyPlan(Plan $plan): bool
+    {
+        return ! $plan->is_visit && (int) $plan->duration_months === 1;
     }
 
     public function store(Request $request): RedirectResponse
@@ -378,34 +423,65 @@ class CheckoutController extends Controller
 
         // Validasi kode sebelum transaksi.
         //
-        // Kolom yang sama dipakai untuk dua hal:
+        // Kolom yang sama dipakai untuk tiga hal:
         //  - kode voucher (potongan langsung)
         //  - kode referral (nomor HP / kode member pengajak)
+        //  - NIK karyawan (KPK — Kredit Pembelanjaan Karyawan)
         $voucher = null;
         $discount = 0;
         $referrer = null;
         $referralCode = null;
+        $employee = null;
+        $employeeNik = null;
+        $employeeEmail = null;
 
         if (! empty($data['voucher_code'])) {
-            $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
+            $employees = app(\App\Services\EmployeeService::class);
 
-            if ($check['ok']) {
-                $voucher = $check['voucher'];
-                $discount = $check['discount'];
-            } else {
-                // Bukan voucher: coba sebagai kode referral.
-                $referral = app(\App\Services\ReferralService::class)->resolve($data['voucher_code'], $user);
+            if ($employees->looksLikeNik($data['voucher_code'])) {
+                // ---- KPK: NIK karyawan ----
+                $auth = $employees->authorize($data['voucher_code'], $user);
 
-                if (! $referral['ok']) {
-                    throw ValidationException::withMessages(['voucher_code' => $check['message']]);
+                if (! $auth['ok']) {
+                    throw ValidationException::withMessages(['voucher_code' => $auth['message']]);
                 }
 
-                $referrer = $referral['user'];
-                $referralCode = trim((string) $data['voucher_code']);
+                // KPK hanya untuk paket 1 bulan dan tidak boleh digabung
+                // dengan voucher/referral (ditanggung yayasan, harga penuh).
+                if (! $this->isMonthlyPlan($plan)) {
+                    throw ValidationException::withMessages([
+                        'voucher_code' => 'KPK hanya berlaku untuk paket 1 Bulan. Paket yang kamu pilih tidak bisa memakai KPK.',
+                    ]);
+                }
+
+                $employee = $auth['employee'];
+                $employeeNik = $employees->normalizeNik($data['voucher_code']);
+                $employeeEmail = $auth['email'];
+
+                // KPK selalu tunai di muka (tanpa payment gateway).
+                $data['payment_type'] = 'cash';
+                $data['payment_method_code'] = 'kpk';
+            } else {
+                $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
+
+                if ($check['ok']) {
+                    $voucher = $check['voucher'];
+                    $discount = $check['discount'];
+                } else {
+                    // Bukan voucher: coba sebagai kode referral.
+                    $referral = app(\App\Services\ReferralService::class)->resolve($data['voucher_code'], $user);
+
+                    if (! $referral['ok']) {
+                        throw ValidationException::withMessages(['voucher_code' => $check['message']]);
+                    }
+
+                    $referrer = $referral['user'];
+                    $referralCode = trim((string) $data['voucher_code']);
+                }
             }
         }
 
-        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount, $referrer, $referralCode) {
+        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount, $referrer, $referralCode, $employee, $employeeNik, $employeeEmail) {
             // 'manual', 'qris_static', dan 'cash' tidak memakai payment gateway.
             $isManual = in_array($data['payment_type'], ['manual', 'qris_static'], true);
             $isCash = $data['payment_type'] === 'cash';
@@ -419,6 +495,12 @@ class CheckoutController extends Controller
 
             if ($isCash) {
                 $methodCode = 'cash';
+            }
+
+            // KPK: metode selalu 'kpk', bukan 'cash', supaya rekap HCD bisa
+            // memisahkan pembayaran tunai biasa dari potong gaji.
+            if ($employeeNik !== null) {
+                $methodCode = 'kpk';
             }
 
             $paymentMethod = $methodCode
@@ -447,11 +529,22 @@ class CheckoutController extends Controller
                 'total' => $total,
                 'status' => 'unpaid',
                 'payment_method' => $methodCode,
+                'employee_nik' => $employeeNik,
+                'employee_name' => $employee->nama ?? null,
+                'employee_email' => $employeeEmail,
+                // Periode tagihan KPK: bulan saat pesanan dibuat. Dipakai
+                // untuk rekap setoran bulanan ke HCD.
+                'kpk_period' => $employeeNik !== null ? now('Asia/Jakarta')->format('Y-m') : null,
                 'expires_at' => $isCash
                     ? null
                     : now()->addHours((int) config('aqwa.manual.expires_hours', 24)),
                 'meta' => $paymentMethod ? ['payment_method_code' => $paymentMethod->code] : null,
             ]);
+
+            // Hubungkan akun ke NIK supaya kuota 2 akun per NIK terjaga.
+            if ($employeeNik !== null) {
+                app(\App\Services\EmployeeService::class)->link($user, $employeeNik, $employee, $employeeEmail);
+            }
 
             if ($voucher) {
                 $this->vouchers->consume($voucher);
@@ -533,6 +626,11 @@ class CheckoutController extends Controller
         });
 
         app(\App\Services\NotificationService::class)->orderCreated($order);
+
+        // KPK: beri tahu email karyawan bahwa NIK-nya dipakai mendaftar.
+        if ($order->is_kpk) {
+            app(\App\Services\NotificationService::class)->employeeNikUsed($order);
+        }
 
         if ($order->checkout_url) {
             return redirect()->away($order->checkout_url);

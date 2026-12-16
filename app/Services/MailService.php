@@ -42,4 +42,40 @@ class MailService
             return false;
         }
     }
+
+    /**
+     * Kirim email ke alamat bebas (bukan akun AQWA).
+     *
+     * Dipakai untuk notifikasi ke email karyawan di mst_email_karyawan,
+     * yang tidak punya baris di aq_users. Tetap dicatat di aq_email_logs
+     * dengan user_id null supaya riwayat pengiriman tetap bisa ditelusuri.
+     */
+    public function sendRaw(string $email, Mailable $mailable, string $template): bool
+    {
+        $log = EmailLog::create([
+            'user_id' => null,
+            'to_email' => $email,
+            'subject' => $mailable->envelope()->subject ?? '(tanpa subjek)',
+            'template' => $template,
+            'status' => 'queued',
+        ]);
+
+        try {
+            Mail::to($email)->send($mailable);
+
+            $log->update(['status' => 'sent', 'sent_at' => now()]);
+
+            return true;
+        } catch (Throwable $e) {
+            Log::error('Email gagal dikirim', [
+                'to' => $email,
+                'template' => $template,
+                'error' => $e->getMessage(),
+            ]);
+
+            $log->update(['status' => 'failed', 'error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
 }
