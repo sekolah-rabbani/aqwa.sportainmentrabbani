@@ -170,31 +170,17 @@ class EmployeeService
             // Sudah terhubung ke NIK ini: perpanjangan, tidak perlu cek kuota.
             if ($existing && $existing->nik === $nik) {
                 if ($existing->isRejected()) {
-                    // Relasi ditolak boleh DIAJUKAN ULANG, tapi kuota tetap
-                    // dicek: relasi yang ditolak tidak dihitung, jadi kalau
-                    // kuota sudah penuh oleh akun lain, ajukan ulang ditolak.
-                    if ($this->linkedCount($nik) >= self::MAX_ACCOUNTS_PER_NIK) {
-                        return [
-                            'ok' => false,
-                            'message' => 'Relasi NIK ini pernah ditolak admin'
-                                .($existing->review_note ? ' ('.$existing->review_note.')' : '')
-                                .', dan NIK ini sudah dipakai '.self::MAX_ACCOUNTS_PER_NIK
-                                .' akun lain. Hubungi admin AQWA untuk menindaklanjuti.',
-                            'employee' => $employee,
-                            'email' => $email,
-                            'link' => $existing,
-                        ];
-                    }
-
+                    // Relasi ditolak TIDAK memaksa member checkout ulang.
+                    // Admin bisa memperbaiki relasinya langsung, dan member
+                    // tetap boleh melanjutkan pesanan yang sudah ada.
                     return [
                         'ok' => true,
-                        'message' => 'Relasi sebelumnya ditolak admin'
+                        'message' => 'NIK karyawan aktif. Relasi kamu sedang ditinjau admin'
                             .($existing->review_note ? ' ('.$existing->review_note.')' : '')
-                            .'. Pilih hubungan lagi untuk mengajukan ulang.',
+                            .'. Hubungi admin AQWA kalau perlu diperbaiki.',
                         'employee' => $employee,
                         'email' => $email,
                         'link' => $existing,
-                        'needs_redeclare' => true,
                     ];
                 }
 
@@ -269,27 +255,10 @@ class EmployeeService
         $existing = EmployeeLink::where('user_id', $user->id)->first();
 
         if ($existing) {
-            // Sudah terhubung ke NIK ini.
+            // Sudah terhubung ke NIK ini: perpanjangan. Jangan reset status
+            // persetujuan yang sudah ada — admin yang memperbaiki relasi,
+            // bukan member yang checkout ulang.
             if ($existing->nik === $nik) {
-                // Relasi yang DITOLAK boleh diajukan ulang: perbarui hubungan
-                // dan kembalikan ke pending supaya admin meninjau lagi.
-                if ($existing->isRejected()) {
-                    $existing->update([
-                        'relation' => $relation,
-                        'status' => EmployeeLink::STATUS_PENDING,
-                        'declared_name' => $declaredName,
-                        'name_match' => $nameMatch,
-                        'employee_name' => $employee->nama ?? $existing->employee_name,
-                        'employee_email' => $email ?? $existing->employee_email,
-                        'reviewed_at' => null,
-                        'reviewed_by' => null,
-                        'review_note' => null,
-                    ]);
-
-                    return $existing;
-                }
-
-                // Perpanjangan: jangan reset status persetujuan yang sudah ada.
                 $existing->update(array_filter([
                     'employee_name' => $employee->nama ?? $existing->employee_name,
                     'employee_email' => $email ?? $existing->employee_email,

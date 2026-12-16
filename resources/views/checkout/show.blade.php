@@ -792,9 +792,13 @@
 
           @if ($isKpk)
             <p style="margin:0 0 14px;font-size:.82rem;line-height:1.6;color:var(--muted)">
-              Kalau masalahnya NIK atau hubungan keluarga, perbaiki dulu di halaman
-              <a href="{{ route('member.kpk') }}" style="color:var(--violet);font-weight:700">KPK Karyawan</a>,
-              lalu checkout ulang.
+              Kalau masalahnya NIK atau hubungan keluarga, admin AQWA bisa
+              memperbaikinya langsung — kamu <strong>tidak perlu checkout ulang</strong>.
+              Hubungi admin lewat
+              <a href="https://wa.me/{{ config('aqwa.whatsapp') }}" target="_blank" rel="noopener"
+                 style="color:var(--violet);font-weight:700">WhatsApp</a>,
+              atau lihat status relasi di halaman
+              <a href="{{ route('member.kpk') }}" style="color:var(--violet);font-weight:700">KPK Karyawan</a>.
             </p>
           @endif
 

@@ -86,7 +86,12 @@
         @if ($link->review_note)
           Alasan: {{ $link->review_note }}
         @endif
-        Hubungi admin AQWA untuk menindaklanjuti.
+        <br>
+        Admin bisa memperbaiki relasi ini langsung — kamu
+        <strong>tidak perlu checkout ulang</strong>. Hubungi admin AQWA lewat
+        <a href="https://wa.me/{{ config('aqwa.whatsapp') }}" target="_blank" rel="noopener"
+           style="font-weight:700;text-decoration:underline">WhatsApp</a>
+        supaya diperbaiki.
       </div>
     @else
       <div class="alert alert-success" style="margin-bottom:12px">

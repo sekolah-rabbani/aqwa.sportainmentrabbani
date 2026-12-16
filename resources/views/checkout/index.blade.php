@@ -2112,7 +2112,6 @@
             employee_name: res.data.employee_name || null,
             employee_email: res.data.employee_email || null,
             needs_relation: res.data.needs_relation !== false,
-            needs_redeclare: res.data.needs_redeclare === true,
             existing_relation: res.data.existing_relation || null,
             existing_relation_label: res.data.existing_relation_label || null,
             link_status: res.data.link_status || null,
