@@ -193,6 +193,10 @@ class CheckoutController extends Controller
             $employee = $auth['employee'];
             $isMonthly = $this->isMonthlyPlan($plan);
 
+            // Kalau akun ini sudah terhubung ke NIK tersebut, hubungannya
+            // sudah ditetapkan dan tidak perlu ditanyakan lagi.
+            $existingLink = $auth['link'] ?? null;
+
             return response()->json([
                 'ok' => true,
                 'kind' => 'kpk',
@@ -203,8 +207,16 @@ class CheckoutController extends Controller
                 'employee_name' => $employee->nama ?? null,
                 'employee_email' => $auth['email'],
                 'monthly_plan' => $isMonthly,
+                'needs_relation' => $existingLink === null,
+                'existing_relation' => $existingLink?->relation,
+                'existing_relation_label' => $existingLink?->relationLabel(),
+                'link_status' => $existingLink?->status,
+                'link_status_label' => $existingLink?->statusLabel(),
                 'message' => $isMonthly
-                    ? 'NIK karyawan aktif. Pembayaran memakai KPK (ditanggung Yayasan, dipotong dari gaji).'
+                    ? ($existingLink
+                        ? 'NIK karyawan aktif. Hubungan tercatat: '.$existingLink->relationLabel()
+                            .' ('.$existingLink->statusLabel().').'
+                        : 'NIK karyawan aktif. Lengkapi hubungan kamu di bawah untuk verifikasi admin.')
                     : 'NIK karyawan aktif, tapi KPK hanya untuk paket 1 Bulan. Paket yang kamu pilih tidak bisa memakai KPK.',
             ]);
         }
@@ -281,6 +293,10 @@ class CheckoutController extends Controller
             'payment_method_code' => ['nullable', 'string', 'max:40'],
             'method' => ['nullable', 'string', 'max:40'],
             'voucher_code' => ['nullable', 'string', 'max:40'],
+
+            // Deklarasi hubungan untuk KPK (wajib kalau memakai NIK).
+            'employee_relation' => ['nullable', 'string', 'in:'.implode(',', array_keys(\App\Models\EmployeeLink::relationLabels()))],
+            'employee_declared_name' => ['nullable', 'string', 'max:150'],
 
             // Tanggal kunjungan hanya untuk paket visit (ditentukan sistem)
             'visit_date' => ['nullable', 'date'],
@@ -458,9 +474,28 @@ class CheckoutController extends Controller
                 $employeeNik = $employees->normalizeNik($data['voucher_code']);
                 $employeeEmail = $auth['email'];
 
+                // Deklarasi hubungan wajib: sistem tidak lagi menebak
+                // karyawan/keluarga dari urutan pendaftaran.
+                $relation = (string) ($data['employee_relation'] ?? '');
+                $declaredName = trim((string) ($data['employee_declared_name'] ?? ''));
+
+                if ($relation === '') {
+                    throw ValidationException::withMessages([
+                        'employee_relation' => 'Pilih hubungan kamu dengan pemilik NIK (diri sendiri atau keluarga).',
+                    ]);
+                }
+
+                if ($declaredName === '') {
+                    throw ValidationException::withMessages([
+                        'employee_declared_name' => 'Isi nama sesuai KTP/kartu keluarga untuk verifikasi admin.',
+                    ]);
+                }
+
                 // KPK selalu tunai di muka (tanpa payment gateway).
                 $data['payment_type'] = 'cash';
                 $data['payment_method_code'] = 'kpk';
+                $data['employee_relation'] = $relation;
+                $data['employee_declared_name'] = $declaredName;
             } else {
                 $check = $this->vouchers->validate($data['voucher_code'], $plan->effective_price, $user);
 
@@ -542,8 +577,16 @@ class CheckoutController extends Controller
             ]);
 
             // Hubungkan akun ke NIK supaya kuota 2 akun per NIK terjaga.
+            // Relasi baru berstatus pending sampai admin menyetujui.
             if ($employeeNik !== null) {
-                app(\App\Services\EmployeeService::class)->link($user, $employeeNik, $employee, $employeeEmail);
+                app(\App\Services\EmployeeService::class)->link(
+                    $user,
+                    $employeeNik,
+                    $employee,
+                    $employeeEmail,
+                    (string) ($data['employee_relation'] ?? 'self'),
+                    $data['employee_declared_name'] ?? null,
+                );
             }
 
             if ($voucher) {

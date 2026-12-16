@@ -653,6 +653,8 @@ Folder yang **harus writable**:
 | `0001_01_01_000019_add_image_urls` | Kolom `signature_url`, `member_photo_url` |
 | `0001_01_01_000020_clean_invalid_member_photos` | **Bersihkan foto member tidak valid** (lihat 6.4) |
 | `0001_01_01_000029_add_employee_kpk` | **KPK karyawan**: tabel `aq_employee_links`, kolom KPK di `aq_orders`, metode bayar `kpk` |
+| `0001_01_01_000030_add_employee_link_approval` | **Deklarasi hubungan + persetujuan admin** (status, declared_name, name_match, reviewed_*) |
+| `0001_01_01_000031_backfill_employee_link_name_match` | **Backfill** name_match data lama + petakan `family` → `other` |
 
 ### 6.1b KPK (Kredit Pembelanjaan Karyawan)
 
@@ -697,6 +699,17 @@ Kalau koneksi gagal, checkout dengan NIK akan menampilkan pesan
 **Catatan data:** hanya sebagian karyawan punya email di `mst_email_karyawan`.
 Kalau email tidak ada, pendaftaran KPK tetap boleh jalan dan email notifikasi
 ke karyawan dilewati (dicatat di log).
+
+**Deklarasi hubungan (migration `0001_01_01_000030`):**
+
+Sistem **tidak lagi menebak** karyawan/keluarga dari urutan pendaftaran.
+Member menyatakan sendiri hubungannya saat checkout, lalu admin menyetujui.
+Relasi baru berstatus `pending`; pembayaran KPK tidak bisa diverifikasi
+sampai admin menyetujui. Relasi yang ditolak tidak memakan kuota 2 akun.
+
+Data lama otomatis diisi: `name_match` dihitung ulang dan nilai `family`
+dipetakan ke `other` (migration `0001_01_01_000031`). Status data lama
+dibiarkan `pending` supaya admin meninjaunya.
 
 ### 6.2 Migrasi lama yang tabelnya sudah ada
 

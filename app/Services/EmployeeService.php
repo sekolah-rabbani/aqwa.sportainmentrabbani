@@ -94,10 +94,15 @@ class EmployeeService
 
     /**
      * Berapa akun AQWA yang sudah memakai NIK ini?
+     *
+     * Relasi yang DITOLAK admin tidak dihitung, supaya kuota 2 akun tidak
+     * terpakai oleh pendaftaran yang gagal verifikasi.
      */
     public function linkedCount(string $nik): int
     {
-        return EmployeeLink::where('nik', $this->normalizeNik($nik))->count();
+        return EmployeeLink::where('nik', $this->normalizeNik($nik))
+            ->where('status', '!=', EmployeeLink::STATUS_REJECTED)
+            ->count();
     }
 
     /**
@@ -126,8 +131,9 @@ class EmployeeService
      *  - Satu akun hanya boleh terhubung ke satu NIK.
      *  - Satu NIK maksimal 2 akun berbeda. Perpanjangan oleh akun yang sudah
      *    terhubung tidak menambah hitungan.
+     *  - Relasi yang ditolak admin tidak boleh dipakai lagi.
      *
-     * @return array{ok: bool, message: string, employee: object|null, email: string|null}
+     * @return array{ok: bool, message: string, employee: object|null, email: string|null, link: EmployeeLink|null}
      */
     public function authorize(string $nik, ?User $user = null): array
     {
@@ -139,6 +145,7 @@ class EmployeeService
                 'message' => $lookup['message'],
                 'employee' => null,
                 'email' => null,
+                'link' => null,
             ];
         }
 
@@ -147,25 +154,41 @@ class EmployeeService
         $email = $this->emailFor($nik);
 
         if ($user) {
-            $existingNik = $this->linkedNikOf($user);
+            $existing = EmployeeLink::where('user_id', $user->id)->first();
 
-            if ($existingNik !== null && $existingNik !== $nik) {
+            if ($existing && $existing->nik !== $nik) {
                 return [
                     'ok' => false,
-                    'message' => 'Akun ini sudah terhubung ke NIK '.$existingNik
+                    'message' => 'Akun ini sudah terhubung ke NIK '.$existing->nik
                         .'. Satu akun hanya boleh memakai satu NIK. Hubungi admin AQWA kalau perlu diubah.',
                     'employee' => $employee,
                     'email' => $email,
+                    'link' => $existing,
                 ];
             }
 
             // Sudah terhubung ke NIK ini: perpanjangan, tidak perlu cek kuota.
-            if ($existingNik === $nik) {
+            if ($existing && $existing->nik === $nik) {
+                if ($existing->isRejected()) {
+                    return [
+                        'ok' => false,
+                        'message' => 'Relasi NIK ini ditolak admin'
+                            .($existing->review_note ? ': '.$existing->review_note : '.')
+                            .' Hubungi admin AQWA untuk menindaklanjuti.',
+                        'employee' => $employee,
+                        'email' => $email,
+                        'link' => $existing,
+                    ];
+                }
+
                 return [
                     'ok' => true,
-                    'message' => 'NIK karyawan aktif.',
+                    'message' => $existing->isPending()
+                        ? 'NIK karyawan aktif. Relasi menunggu verifikasi admin.'
+                        : 'NIK karyawan aktif.',
                     'employee' => $employee,
                     'email' => $email,
+                    'link' => $existing,
                 ];
             }
         }
@@ -177,6 +200,7 @@ class EmployeeService
                     .' akun AQWA (batas maksimal). Hubungi admin AQWA kalau ada yang perlu diubah.',
                 'employee' => $employee,
                 'email' => $email,
+                'link' => null,
             ];
         }
 
@@ -185,24 +209,42 @@ class EmployeeService
             'message' => 'NIK karyawan aktif.',
             'employee' => $employee,
             'email' => $email,
+            'link' => null,
         ];
     }
 
     /**
-     * Hubungkan akun AQWA ke NIK. Aman dipanggil berulang (idempotent).
+     * Hubungkan akun AQWA ke NIK dengan deklarasi hubungan dari member.
+     *
+     * Relasi baru selalu berstatus pending sampai admin menyetujui.
+     * Aman dipanggil berulang (idempotent) untuk perpanjangan.
      */
-    public function link(User $user, string $nik, ?object $employee = null, ?string $email = null): ?EmployeeLink
-    {
+    public function link(
+        User $user,
+        string $nik,
+        ?object $employee = null,
+        ?string $email = null,
+        string $relation = 'self',
+        ?string $declaredName = null,
+    ): ?EmployeeLink {
         $nik = $this->normalizeNik($nik);
 
         if ($nik === '') {
             return null;
         }
 
+        $relation = array_key_exists($relation, EmployeeLink::relationLabels())
+            ? $relation
+            : 'self';
+
+        $declaredName = $this->cleanName($declaredName) ?: $this->cleanName($user->name);
+        $nameMatch = $this->matchName($declaredName, $employee->nama ?? null);
+
         $existing = EmployeeLink::where('user_id', $user->id)->first();
 
         if ($existing) {
-            // Sudah terhubung ke NIK ini: cukup perbarui arsip nama/email.
+            // Sudah terhubung ke NIK ini: perpanjangan. Jangan reset status
+            // persetujuan yang sudah ada.
             if ($existing->nik === $nik) {
                 $existing->update(array_filter([
                     'employee_name' => $employee->nama ?? $existing->employee_name,
@@ -216,15 +258,91 @@ class EmployeeService
             return null;
         }
 
-        $relation = $this->linkedCount($nik) === 0 ? 'self' : 'family';
-
         return EmployeeLink::create([
             'nik' => $nik,
             'user_id' => $user->id,
             'relation' => $relation,
+            'status' => EmployeeLink::STATUS_PENDING,
+            'declared_name' => $declaredName,
+            'name_match' => $nameMatch,
             'employee_name' => $employee->nama ?? null,
             'employee_email' => $email,
         ]);
+    }
+
+    /**
+     * Setujui relasi. Setelah ini KPK boleh diverifikasi.
+     */
+    public function approve(EmployeeLink $link, string $reviewer, ?string $note = null): EmployeeLink
+    {
+        $link->update([
+            'status' => EmployeeLink::STATUS_APPROVED,
+            'reviewed_at' => now(),
+            'reviewed_by' => $reviewer,
+            'review_note' => $note,
+        ]);
+
+        return $link;
+    }
+
+    /**
+     * Tolak relasi. KPK tidak boleh dipakai sampai admin mengubahnya.
+     */
+    public function reject(EmployeeLink $link, string $reviewer, ?string $note = null): EmployeeLink
+    {
+        $link->update([
+            'status' => EmployeeLink::STATUS_REJECTED,
+            'reviewed_at' => now(),
+            'reviewed_by' => $reviewer,
+            'review_note' => $note,
+        ]);
+
+        return $link;
+    }
+
+    /**
+     * Bandingkan nama yang dideklarasikan dengan nama di hr_karyawan.
+     *
+     * Hasilnya hanya ALAT BANTU admin, bukan keputusan otomatis:
+     *  exact     = sama persis (setelah normalisasi)
+     *  similar   = mirip (kemungkinan salah ketik / nama panggilan)
+     *  different = berbeda
+     */
+    public function matchName(?string $declared, ?string $official): ?string
+    {
+        $a = $this->normalizeName($declared);
+        $b = $this->normalizeName($official);
+
+        if ($a === '' || $b === '') {
+            return null;
+        }
+
+        if ($a === $b) {
+            return 'exact';
+        }
+
+        similar_text($a, $b, $percent);
+
+        return $percent >= 70 ? 'similar' : 'different';
+    }
+
+    /**
+     * Nama untuk perbandingan: huruf kecil, tanpa gelar/tanda baca.
+     */
+    protected function normalizeName(?string $name): string
+    {
+        $name = strtolower(trim((string) $name));
+
+        // Buang gelar umum dan tanda baca.
+        $name = preg_replace('/[^a-z\s]/', ' ', $name) ?? '';
+        $name = preg_replace('/\b(sdr|sdri|bpk|bapak|ibu|hj|h|dr|drs|dra|sh|se|mm|st|ir|prof)\b/', ' ', $name) ?? '';
+
+        return trim(preg_replace('/\s+/', ' ', $name) ?? '');
+    }
+
+    protected function cleanName(?string $name): string
+    {
+        return trim(preg_replace('/\s+/', ' ', (string) $name) ?? '');
     }
 
     /**

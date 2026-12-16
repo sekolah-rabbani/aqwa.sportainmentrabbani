@@ -67,6 +67,9 @@ Route::middleware('auth')->prefix('member')->name('member.')->group(function () 
     // Voucher & referral
     Route::get('voucher', [\App\Http\Controllers\Member\VoucherController::class, 'index'])->name('vouchers');
 
+    // KPK (Kredit Pembelanjaan Karyawan) — status relasi NIK
+    Route::get('kpk', [\App\Http\Controllers\Member\KpkController::class, 'index'])->name('kpk');
+
     Route::get('profil', [\App\Http\Controllers\Member\ProfileController::class, 'index'])->name('profile');
     Route::put('profil', [\App\Http\Controllers\Member\ProfileController::class, 'update'])->name('profile.update');
     Route::put('profil/password', [\App\Http\Controllers\Member\ProfileController::class, 'password'])->name('profile.password');

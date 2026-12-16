@@ -1374,7 +1374,7 @@
       <div class="co-voucher">
         <label class="co-voucher-label" for="voucherInput">Punya kode voucher, referral, atau NIK karyawan?</label>
         <div class="co-voucher-row">
-          <input type="text" id="voucherInput" name="voucher_code" placeholder="KODE VOUCHER / NO. HP TEMAN / NIK"
+          <input type="text" id="voucherInput" name="voucher_code" placeholder="MASUKKAN DI SINI"
                  autocomplete="off" spellcheck="false" maxlength="60">
           <button type="button" id="voucherApply">Pakai</button>
         </div>
@@ -1388,9 +1388,42 @@
           Voucher untuknya dikirim setelah pembayaranmu lunas.
         </p>
         <p style="margin-top:6px;font-size:.72rem;line-height:1.5;color:var(--muted)">
-          Karyawan Yayasan Rabbani? Masukkan <strong>NIK</strong> (diawali <strong>Y</strong>, mis. Y20140310004)
-          untuk membayar dengan <strong>KPK</strong>. Hanya untuk paket 1 Bulan.
+          Karyawan Yayasan Rabbani? Masukkan <strong>NIK</strong> (diawali <strong>Y</strong>,
+          mis. Y20140310004) untuk membayar dengan <strong>KPK</strong>. Hanya untuk paket 1 Bulan.
         </p>
+
+        {{-- DEKLARASI HUBUNGAN (KPK) --}}
+        {{-- Sistem tidak menebak karyawan/keluarga dari urutan pendaftaran.
+             Member wajib menyatakan hubungannya, lalu admin memverifikasi. --}}
+        <div id="kpkRelationBox" hidden style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#faf9ff">
+          <p style="margin:0 0 10px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#5b3fa8">
+            Hubungan dengan pemilik NIK
+          </p>
+
+          <div class="field" style="margin-bottom:10px">
+            <label for="employeeRelation" style="font-size:.72rem">Siapa kamu bagi pemilik NIK?</label>
+            <select id="employeeRelation" name="employee_relation"
+                    style="width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:.85rem">
+              <option value="">— Pilih hubungan —</option>
+              @foreach (\App\Models\EmployeeLink::relationLabels() as $value => $label)
+                <option value="{{ $value }}" @selected(old('employee_relation') === $value)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          <div class="field" style="margin-bottom:0">
+            <label for="employeeDeclaredName" style="font-size:.72rem">Nama lengkap sesuai KTP / kartu keluarga</label>
+            <input type="text" id="employeeDeclaredName" name="employee_declared_name"
+                   value="{{ old('employee_declared_name') }}" maxlength="150"
+                   placeholder="Nama yang akan dicek admin"
+                   style="width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;font-size:.85rem">
+          </div>
+
+          <p id="kpkRelationNote" style="margin:10px 0 0;font-size:.72rem;line-height:1.55;color:var(--muted)">
+            Data ini dipakai admin untuk memverifikasi. KPK baru bisa diverifikasi
+            setelah hubungan kamu disetujui admin.
+          </p>
+        </div>
       </div>
 
       <div class="co-sum-total">
@@ -1510,15 +1543,55 @@
    * Kalau dua syarat itu terpenuhi, KPK menjadi SATU-SATUNYA metode
    * pembayaran yang bisa dipilih. Selain itu KPK disembunyikan.
    */
-  var appliedKpk = null; // { code, employee_name, employee_email }
+  var appliedKpk = null; // { code, employee_name, employee_email, needs_relation, ... }
   var kpkItem = document.getElementById('coAccKpk');
   var kpkMeta = document.getElementById('coKpkMeta');
   var kpkSyncing = false;
+  var kpkRelationBox = document.getElementById('kpkRelationBox');
+  var kpkRelationNote = document.getElementById('kpkRelationNote');
+  var employeeRelation = document.getElementById('employeeRelation');
+  var employeeDeclaredName = document.getElementById('employeeDeclaredName');
 
   function kpkAllowed() {
     if (!appliedKpk) return false;
     var plan = currentPlan();
     return !!(plan && !plan.is_visit && Number(plan.months) === 1);
+  }
+
+  /**
+   * Tampilkan kotak deklarasi hubungan hanya kalau KPK aktif DAN akun ini
+   * belum pernah terhubung ke NIK tersebut (relasi baru).
+   */
+  function syncKpkRelation() {
+    if (!kpkRelationBox) return;
+
+    var show = kpkAllowed() && appliedKpk && appliedKpk.needs_relation;
+
+    kpkRelationBox.hidden = !show;
+
+    if (show) {
+      if (employeeRelation) employeeRelation.required = true;
+      if (employeeDeclaredName) {
+        employeeDeclaredName.required = true;
+
+        // Bantu isi: kalau member memilih "diri sendiri", nama akun biasanya
+        // sama dengan nama KTP. Tetap bisa diubah.
+        if (!employeeDeclaredName.value) {
+          var accountName = @json(auth()->user()?->name);
+          if (accountName) employeeDeclaredName.value = accountName;
+        }
+      }
+    } else {
+      if (employeeRelation) employeeRelation.required = false;
+      if (employeeDeclaredName) employeeDeclaredName.required = false;
+    }
+
+    // Akun yang sudah terhubung: tampilkan statusnya, jangan minta deklarasi.
+    if (kpkRelationNote && appliedKpk && !appliedKpk.needs_relation) {
+      kpkRelationNote.textContent = 'Hubungan tercatat: '
+        + (appliedKpk.existing_relation_label || '—')
+        + ' (' + (appliedKpk.link_status_label || '—') + ').';
+    }
   }
 
   /**
@@ -1574,6 +1647,8 @@
     } finally {
       kpkSyncing = false;
     }
+
+    syncKpkRelation();
   }
   var csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value;
@@ -2033,7 +2108,12 @@
           appliedKpk = {
             code: res.data.code,
             employee_name: res.data.employee_name || null,
-            employee_email: res.data.employee_email || null
+            employee_email: res.data.employee_email || null,
+            needs_relation: res.data.needs_relation !== false,
+            existing_relation: res.data.existing_relation || null,
+            existing_relation_label: res.data.existing_relation_label || null,
+            link_status: res.data.link_status || null,
+            link_status_label: res.data.link_status_label || null
           };
           appliedVoucher = null;
           voucherInput.value = res.data.code;
