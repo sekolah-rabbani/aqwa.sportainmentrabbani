@@ -194,8 +194,11 @@ class CheckoutController extends Controller
             $isMonthly = $this->isMonthlyPlan($plan);
 
             // Kalau akun ini sudah terhubung ke NIK tersebut, hubungannya
-            // sudah ditetapkan dan tidak perlu ditanyakan lagi.
+            // sudah ditetapkan dan tidak perlu ditanyakan lagi — KECUALI
+            // relasinya ditolak, yang berarti member harus mengajukan ulang.
             $existingLink = $auth['link'] ?? null;
+            $needsRedeclare = (bool) ($auth['needs_redeclare'] ?? false);
+            $needsRelation = $existingLink === null || $needsRedeclare;
 
             return response()->json([
                 'ok' => true,
@@ -207,16 +210,19 @@ class CheckoutController extends Controller
                 'employee_name' => $employee->nama ?? null,
                 'employee_email' => $auth['email'],
                 'monthly_plan' => $isMonthly,
-                'needs_relation' => $existingLink === null,
+                'needs_relation' => $needsRelation,
+                'needs_redeclare' => $needsRedeclare,
                 'existing_relation' => $existingLink?->relation,
                 'existing_relation_label' => $existingLink?->relationLabel(),
                 'link_status' => $existingLink?->status,
                 'link_status_label' => $existingLink?->statusLabel(),
                 'message' => $isMonthly
-                    ? ($existingLink
-                        ? 'NIK karyawan aktif. Hubungan tercatat: '.$existingLink->relationLabel()
-                            .' ('.$existingLink->statusLabel().').'
-                        : 'NIK karyawan aktif. Lengkapi hubungan kamu di bawah untuk verifikasi admin.')
+                    ? ($needsRedeclare
+                        ? 'Relasi sebelumnya ditolak admin. Pilih hubungan lagi untuk mengajukan ulang.'
+                        : ($existingLink
+                            ? 'NIK karyawan aktif. Hubungan tercatat: '.$existingLink->relationLabel()
+                                .' ('.$existingLink->statusLabel().').'
+                            : 'NIK karyawan aktif. Lengkapi hubungan kamu di bawah untuk verifikasi admin.'))
                     : 'NIK karyawan aktif, tapi KPK hanya untuk paket 1 Bulan. Paket yang kamu pilih tidak bisa memakai KPK.',
             ]);
         }

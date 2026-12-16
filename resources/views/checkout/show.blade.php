@@ -774,6 +774,34 @@
         </div>
       @endif
 
+      @if ($order->status === 'failed')
+        <div class="ord-card" style="border-color:#e5b4b4;background:#fff8f8">
+          <p class="ord-label" style="color:#8a1c1c">Pesanan ditolak</p>
+          <p style="margin:0 0 12px;font-size:.9rem;line-height:1.6;color:var(--body);">
+            Pesanan ini tidak bisa diproses. Silakan buat pesanan baru.
+          </p>
+
+          @if ($order->admin_note)
+            <div style="padding:12px 14px;border-radius:10px;background:#fff;border:1px solid #e5b4b4;margin-bottom:14px">
+              <small style="display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8a1c1c;margin-bottom:4px">
+                Alasan dari admin
+              </small>
+              <span style="font-size:.86rem;line-height:1.6;color:var(--body)">{{ $order->admin_note }}</span>
+            </div>
+          @endif
+
+          @if ($isKpk)
+            <p style="margin:0 0 14px;font-size:.82rem;line-height:1.6;color:var(--muted)">
+              Kalau masalahnya NIK atau hubungan keluarga, perbaiki dulu di halaman
+              <a href="{{ route('member.kpk') }}" style="color:var(--violet);font-weight:700">KPK Karyawan</a>,
+              lalu checkout ulang.
+            </p>
+          @endif
+
+          <a class="btn btn-solid btn-block" href="{{ route('checkout.index') }}">Buat pesanan baru</a>
+        </div>
+      @endif
+
       @if ($order->status === 'paid')
         <div class="ord-card">
           <p class="ord-label">Pembayaran diterima</p>

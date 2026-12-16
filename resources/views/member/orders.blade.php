@@ -60,6 +60,8 @@
                   <span class="mb-badge mb-badge-ok">Lunas</span>
                 @elseif ($order->status === 'unpaid')
                   <span class="mb-badge mb-badge-warn">Belum bayar</span>
+                @elseif ($order->status === 'failed')
+                  <span class="mb-badge mb-badge-danger">Ditolak</span>
                 @else
                   <span class="mb-badge mb-badge-danger">{{ ucfirst($order->status) }}</span>
                 @endif
