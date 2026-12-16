@@ -7,6 +7,7 @@ use App\Models\EmployeeLink;
 use App\Models\Order;
 use App\Services\EmployeeService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 
 /**
  * Halaman status KPK untuk member.
@@ -20,11 +21,17 @@ class KpkController extends Controller
 {
     public function __construct(protected EmployeeService $employees) {}
 
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
         $user = auth()->user();
 
         $link = EmployeeLink::where('user_id', $user->id)->first();
+
+        // Member yang belum pernah terhubung ke NIK karyawan tidak boleh
+        // tahu halaman ini ada. Kembalikan ke dashboard tanpa penjelasan.
+        if (! $link) {
+            return redirect()->route('dashboard');
+        }
 
         // Riwayat pesanan KPK milik member ini.
         $orders = Order::with('plan')

@@ -82,6 +82,13 @@ class CheckoutController extends Controller
             // Kode voucher yang dibawa dari halaman voucher member
             // (tombol "Pakai sekarang") supaya otomatis terisi & diterapkan.
             'prefillVoucher' => (string) $request->query('voucher', ''),
+
+            // Blok KPK hanya dirender untuk member yang memang pernah
+            // terhubung ke NIK karyawan. Member biasa tidak boleh tahu
+            // mekanisme ini ada, termasuk lewat view-source.
+            'kpkEligible' => $request->user()
+                ? \App\Models\EmployeeLink::where('user_id', $request->user()->id)->exists()
+                : false,
             'plansJson' => $plans->map(fn ($p) => [
                 'code' => $p->code,
                 'name' => $p->name,
@@ -183,7 +190,21 @@ class CheckoutController extends Controller
 
         // 0. NIK karyawan? Dicek lebih dulu karena bentuknya khas (Y + angka)
         //    dan tidak mungkin bentrok dengan kode voucher/referral.
+        //
+        //    Fitur KPK hanya untuk member yang memang pernah terhubung ke NIK
+        //    karyawan. Member biasa yang mengetik NIK tidak diberi tahu apa pun
+        //    tentang mekanisme ini — pesannya disamakan dengan kode tidak valid.
         if ($employees->looksLikeNik($data['code'])) {
+            $isEligible = $user
+                && \App\Models\EmployeeLink::where('user_id', $user->id)->exists();
+
+            if (! $isEligible) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.',
+                ], 422);
+            }
+
             $auth = $employees->authorize($data['code'], $user);
 
             if (! $auth['ok']) {
@@ -461,6 +482,17 @@ class CheckoutController extends Controller
 
             if ($employees->looksLikeNik($data['voucher_code'])) {
                 // ---- KPK: NIK karyawan ----
+                // Hanya untuk member yang pernah terhubung ke NIK karyawan.
+                // Selain itu pesannya disamakan dengan kode tidak valid.
+                $isEligible = $user
+                    && \App\Models\EmployeeLink::where('user_id', $user->id)->exists();
+
+                if (! $isEligible) {
+                    throw ValidationException::withMessages([
+                        'voucher_code' => 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.',
+                    ]);
+                }
+
                 $auth = $employees->authorize($data['voucher_code'], $user);
 
                 if (! $auth['ok']) {

@@ -19,6 +19,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Menu "KPK Karyawan" di area member hanya ditampilkan untuk member
+        // yang memang pernah terhubung ke NIK karyawan. Member biasa tidak
+        // perlu tahu mekanisme ini ada.
+        \Illuminate\Support\Facades\View::composer('layouts.member', function ($view) {
+            $user = auth()->user();
+
+            $view->with('navHasKpk', $user
+                ? \App\Models\EmployeeLink::where('user_id', $user->id)->exists()
+                : false);
+        });
     }
 }
