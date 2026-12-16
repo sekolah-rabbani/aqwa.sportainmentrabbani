@@ -170,14 +170,31 @@ class EmployeeService
             // Sudah terhubung ke NIK ini: perpanjangan, tidak perlu cek kuota.
             if ($existing && $existing->nik === $nik) {
                 if ($existing->isRejected()) {
+                    // Relasi ditolak boleh DIAJUKAN ULANG, tapi kuota tetap
+                    // dicek: relasi yang ditolak tidak dihitung, jadi kalau
+                    // kuota sudah penuh oleh akun lain, ajukan ulang ditolak.
+                    if ($this->linkedCount($nik) >= self::MAX_ACCOUNTS_PER_NIK) {
+                        return [
+                            'ok' => false,
+                            'message' => 'Relasi NIK ini pernah ditolak admin'
+                                .($existing->review_note ? ' ('.$existing->review_note.')' : '')
+                                .', dan NIK ini sudah dipakai '.self::MAX_ACCOUNTS_PER_NIK
+                                .' akun lain. Hubungi admin AQWA untuk menindaklanjuti.',
+                            'employee' => $employee,
+                            'email' => $email,
+                            'link' => $existing,
+                        ];
+                    }
+
                     return [
-                        'ok' => false,
-                        'message' => 'Relasi NIK ini ditolak admin'
-                            .($existing->review_note ? ': '.$existing->review_note : '.')
-                            .' Hubungi admin AQWA untuk menindaklanjuti.',
+                        'ok' => true,
+                        'message' => 'Relasi sebelumnya ditolak admin'
+                            .($existing->review_note ? ' ('.$existing->review_note.')' : '')
+                            .'. Pilih hubungan lagi untuk mengajukan ulang.',
                         'employee' => $employee,
                         'email' => $email,
                         'link' => $existing,
+                        'needs_redeclare' => true,
                     ];
                 }
 
@@ -252,9 +269,27 @@ class EmployeeService
         $existing = EmployeeLink::where('user_id', $user->id)->first();
 
         if ($existing) {
-            // Sudah terhubung ke NIK ini: perpanjangan. Jangan reset status
-            // persetujuan yang sudah ada.
+            // Sudah terhubung ke NIK ini.
             if ($existing->nik === $nik) {
+                // Relasi yang DITOLAK boleh diajukan ulang: perbarui hubungan
+                // dan kembalikan ke pending supaya admin meninjau lagi.
+                if ($existing->isRejected()) {
+                    $existing->update([
+                        'relation' => $relation,
+                        'status' => EmployeeLink::STATUS_PENDING,
+                        'declared_name' => $declaredName,
+                        'name_match' => $nameMatch,
+                        'employee_name' => $employee->nama ?? $existing->employee_name,
+                        'employee_email' => $email ?? $existing->employee_email,
+                        'reviewed_at' => null,
+                        'reviewed_by' => null,
+                        'review_note' => null,
+                    ]);
+
+                    return $existing;
+                }
+
+                // Perpanjangan: jangan reset status persetujuan yang sudah ada.
                 $existing->update(array_filter([
                     'employee_name' => $employee->nama ?? $existing->employee_name,
                     'employee_email' => $email ?? $existing->employee_email,
@@ -281,9 +316,27 @@ class EmployeeService
 
     /**
      * Setujui relasi. Setelah ini KPK boleh diverifikasi.
+     *
+     * Menolak persetujuan kalau kuota 2 akun per NIK sudah penuh — mis. ada
+     * relasi yang tadinya ditolak lalu diajukan ulang setelah slot terisi.
      */
-    public function approve(EmployeeLink $link, string $reviewer, ?string $note = null): EmployeeLink
+    public function approve(EmployeeLink $link, string $reviewer, ?string $note = null): array
     {
+        // Hitung akun aktif lain (selain relasi ini) untuk NIK yang sama.
+        $others = EmployeeLink::where('nik', $link->nik)
+            ->where('id', '!=', $link->id)
+            ->where('status', '!=', EmployeeLink::STATUS_REJECTED)
+            ->count();
+
+        if ($others >= self::MAX_ACCOUNTS_PER_NIK) {
+            return [
+                'ok' => false,
+                'message' => 'Tidak bisa disetujui: NIK '.$link->nik.' sudah dipakai '
+                    .$others.' akun aktif (batas '.self::MAX_ACCOUNTS_PER_NIK.'). '
+                    .'Tolak atau hapus salah satu relasi lain dulu.',
+            ];
+        }
+
         $link->update([
             'status' => EmployeeLink::STATUS_APPROVED,
             'reviewed_at' => now(),
@@ -291,7 +344,7 @@ class EmployeeService
             'review_note' => $note,
         ]);
 
-        return $link;
+        return ['ok' => true, 'message' => 'Relasi disetujui.', 'link' => $link];
     }
 
     /**
