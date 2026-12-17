@@ -6,6 +6,66 @@
 
 @push('head')
 <style>
+  /* ---------- hero karakter ---------- */
+  .cal-hero {
+    position: relative;
+    display: flex; align-items: center; gap: 18px;
+    padding: 20px 22px;
+    border-radius: var(--r);
+    overflow: hidden;
+    margin-bottom: 16px;
+    color: #fff;
+    background: linear-gradient(150deg, var(--navy) 0%, var(--navy-2) 58%, #221f52 100%);
+    box-shadow: var(--shadow-sm);
+  }
+  .cal-hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(120% 130% at 100% 0%, rgba(253,207,10,.16), transparent 58%),
+      radial-gradient(90% 110% at 0% 100%, rgba(91,104,232,.28), transparent 62%);
+    pointer-events: none;
+  }
+  .cal-hero--akhwat::before {
+    background:
+      radial-gradient(120% 130% at 100% 0%, rgba(232,106,154,.22), transparent 58%),
+      radial-gradient(90% 110% at 0% 100%, rgba(253,207,10,.14), transparent 62%);
+  }
+  .cal-hero-figure {
+    position: relative;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 10px 22px rgba(0,0,0,.35));
+    animation: cal-float 4.5s ease-in-out infinite;
+  }
+  @keyframes cal-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cal-hero-figure { animation: none; }
+  }
+  .cal-hero-body { position: relative; min-width: 0; }
+  .cal-hero-eyebrow {
+    margin: 0 0 6px;
+    font-size: .62rem; font-weight: 800;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: var(--yellow);
+  }
+  .cal-hero-title {
+    margin: 0 0 8px;
+    font-family: var(--font-display, 'Archivo Black', sans-serif);
+    font-size: clamp(1.05rem, 3.4vw, 1.45rem);
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    text-transform: uppercase;
+  }
+  .cal-hero-title em { font-style: normal; color: var(--yellow); }
+  .cal-hero-sub {
+    margin: 0;
+    font-size: .8rem; line-height: 1.6;
+    color: rgba(255,255,255,.72);
+  }
+
   .cal-head {
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
@@ -108,6 +168,8 @@
   .cal-hours-row strong { font-variant-numeric: tabular-nums; }
 
   @media (max-width: 560px) {
+    .cal-hero { flex-direction: column; text-align: center; padding: 18px; }
+    .cal-hero-figure svg { width: 108px; height: auto; }
     .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; }
     .cal-day small { display: none; }
     .cal-day--today::after { display: none; }
@@ -130,6 +192,40 @@
 
 @php $s = $calendar['summary']; @endphp
 
+{{-- HERO: karakter + ringkasan --}}
+<div class="cal-hero cal-hero--{{ $s['parity'] === 'even' ? 'akhwat' : 'ikhwan' }}">
+  <div class="cal-hero-figure">
+    @include('member.partials.character', [
+        'gender' => $s['parity'] === 'even' ? 'akhwat' : 'ikhwan',
+        'size' => 132,
+    ])
+  </div>
+
+  <div class="cal-hero-body">
+    <p class="cal-hero-eyebrow">
+      {{ $s['parity'] === 'even' ? 'Akhwat' : 'Ikhwan' }} &middot; Jadwal {{ $s['parity'] === 'even' ? 'genap' : 'ganjil' }}
+    </p>
+    <h3 class="cal-hero-title">
+      @if ($s['parity'] === 'even')
+        Kamu datang di <em>tanggal genap</em>
+      @elseif ($s['parity'] === 'odd')
+        Kamu datang di <em>tanggal ganjil</em>
+      @else
+        Jadwal belum ditentukan
+      @endif
+    </h3>
+    <p class="cal-hero-sub">
+      @if ($s['membership'])
+        Masa aktif {{ $s['membership']->starts_at->translatedFormat('d M') }} –
+        {{ $s['membership']->ends_at->translatedFormat('d M Y') }}
+        &middot; {{ $s['allowed'] }} hari bisa latihan bulan ini.
+      @else
+        Belum ada membership aktif. Kalender akan terisi setelah membership aktif.
+      @endif
+    </p>
+  </div>
+</div>
+
 {{-- RINGKASAN --}}
 <div class="cal-summary">
   <div class="cal-stat">
@@ -151,10 +247,15 @@
 </div>
 
 @if (! $s['membership'])
-  <div class="alert alert-warning" style="margin-bottom:16px">
-    <strong>Belum ada membership aktif.</strong>
-    Kalender akan menampilkan jadwal setelah membership kamu aktif.
-    <a href="{{ route('checkout.index') }}" style="font-weight:700;text-decoration:underline">Beli paket</a>.
+  <div class="mb-card" style="margin-bottom:16px;text-align:center;padding:28px 20px">
+    <div style="display:flex;justify-content:center;margin-bottom:12px">
+      @include('member.partials.character', ['gender' => 'ikhwan', 'size' => 96])
+    </div>
+    <h3 style="margin:0 0 8px;font-size:1rem">Belum ada membership aktif</h3>
+    <p style="margin:0 0 16px;font-size:.84rem;line-height:1.6;color:var(--mut)">
+      Kalender jadwal akan terisi otomatis setelah membership kamu aktif.
+    </p>
+    <a class="mb-btn mb-btn-yellow" href="{{ route('checkout.index') }}">Beli paket</a>
   </div>
 @else
   <div class="alert alert-info" style="margin-bottom:16px">
