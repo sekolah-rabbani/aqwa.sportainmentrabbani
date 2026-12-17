@@ -34,6 +34,10 @@
       </a>
 
       <span class="mb-nav-label">Aktivitas</span>
+      <a href="{{ route('member.schedule') }}" class="{{ request()->routeIs('member.schedule*') ? 'is-active' : '' }}">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18"/><path d="M8 2.5v4"/><path d="M16 2.5v4"/><path d="M7.5 13.5h3"/><path d="M13.5 13.5h3"/><path d="M7.5 17h3"/></svg>
+        Jadwal Latihan
+      </a>
       <a href="{{ route('member.attendance') }}" class="{{ request()->routeIs('member.attendance*') ? 'is-active' : '' }}">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
         Presensi
