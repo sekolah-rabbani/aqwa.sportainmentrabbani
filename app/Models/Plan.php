@@ -100,7 +100,7 @@ class Plan extends Model
             return '1 kunjungan';
         }
 
-        return $this->duration_months.' bulan ('.$this->duration_days.' hari)';
+        return $this->duration_months.' bulan';
     }
 
     /* ---------------------------------------------------------------
