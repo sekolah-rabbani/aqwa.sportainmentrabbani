@@ -11,8 +11,8 @@ use Carbon\Carbon;
  *
  * Menentukan hari mana saja yang boleh dipakai latihan selama masa
  * membership berjalan, berdasarkan aturan ganjil/genap:
- *   - Ikhwan (laki-laki) : tanggal ganjil
- *   - Akhwat (perempuan) : tanggal genap
+ *   - Laki-laki : tanggal ganjil
+ *   - Perempuan : tanggal genap
  *
  * Hari di luar masa membership, atau tanggal yang tidak sesuai jadwal
  * gender, ditandai tidak tersedia.
@@ -91,8 +91,8 @@ class ScheduleCalendarService
                 'parity' => $user->allowedDayParity(),
                 'parity_label' => $user->parityLabel(),
                 'gender_label' => match ($user->gender) {
-                    'ikhwan' => 'Ikhwan (laki-laki)',
-                    'akhwat' => 'Akhwat (perempuan)',
+                    'ikhwan' => 'Laki-laki',
+                    'akhwat' => 'Perempuan',
                     default => '-',
                 },
             ],
@@ -157,7 +157,7 @@ class ScheduleCalendarService
         if (! $user->canAttendOn($day)) {
             return array_merge($base, [
                 'state' => 'blocked',
-                'reason' => 'Bukan jadwal '.($user->gender === 'ikhwan' ? 'ikhwan (ganjil)' : 'akhwat (genap)'),
+                'reason' => 'Bukan jadwal '.($user->gender === 'ikhwan' ? 'laki-laki (ganjil)' : 'perempuan (genap)'),
             ]);
         }
 

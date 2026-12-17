@@ -9,8 +9,9 @@
   /* ---------- hero karakter ---------- */
   .cal-hero {
     position: relative;
-    display: flex; align-items: center; gap: 18px;
+    display: flex; align-items: flex-end; gap: 18px;
     padding: 20px 22px;
+    min-height: 224px;
     border-radius: var(--r);
     overflow: hidden;
     margin-bottom: 16px;
@@ -34,8 +35,15 @@
   .cal-hero-figure {
     position: relative;
     flex: 0 0 auto;
-    filter: drop-shadow(0 10px 22px rgba(0,0,0,.35));
+    align-self: flex-end;
+    margin-bottom: -20px;
+    filter: drop-shadow(0 12px 26px rgba(0,0,0,.4));
     animation: cal-float 4.5s ease-in-out infinite;
+  }
+  .cal-hero-figure img {
+    display: block;
+    width: clamp(76px, 9vw, 96px);
+    height: auto;
   }
   @keyframes cal-float {
     0%, 100% { transform: translateY(0); }
@@ -44,7 +52,7 @@
   @media (prefers-reduced-motion: reduce) {
     .cal-hero-figure { animation: none; }
   }
-  .cal-hero-body { position: relative; min-width: 0; }
+  .cal-hero-body { position: relative; min-width: 0; padding-bottom: 6px; }
   .cal-hero-eyebrow {
     margin: 0 0 6px;
     font-size: .62rem; font-weight: 800;
@@ -108,15 +116,36 @@
     position: relative;
     aspect-ratio: 1;
     display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 2px;
+    align-items: center; justify-content: flex-start;
+    gap: 0;
+    padding: 6px 3px 3px;
     border-radius: 12px;
     border: 1px solid var(--line);
     background: #fff;
     font-size: .86rem; font-weight: 700;
     color: var(--ink);
     min-height: 46px;
+    overflow: hidden;
   }
+  .cal-day-num { line-height: 1.1; }
+  .cal-day-char {
+    position: absolute;
+    left: 50%; bottom: 1px;
+    transform: translateX(-50%);
+    width: 54%;
+    max-width: 30px;
+    display: flex; justify-content: center;
+    pointer-events: none;
+  }
+  .cal-day-char .cal-mini {
+    display: block; width: 100%; line-height: 0;
+  }
+  .cal-day-char .cal-mini-img {
+    width: 100%; height: auto; display: block;
+  }
+  .cal-day--allowed .cal-day-char { opacity: 1; }
+  .cal-day--blocked .cal-day-char { opacity: .35; filter: grayscale(.6); }
+  .cal-day--outside .cal-day-char { opacity: .18; filter: grayscale(1); }
   .cal-day--other { background: transparent; border-color: transparent; color: #c9c9cf; }
   .cal-day--allowed {
     background: var(--green-soft); border-color: rgba(28,107,58,.28); color: var(--green);
@@ -132,15 +161,11 @@
   }
   .cal-day--today::after {
     content: 'Hari ini';
-    position: absolute; bottom: 3px;
-    font-size: .5rem; font-weight: 800; letter-spacing: .04em;
+    position: absolute; top: 2px; right: 3px;
+    font-size: .44rem; font-weight: 800; letter-spacing: .02em;
     text-transform: uppercase; color: var(--amber);
   }
   .cal-day--past { opacity: .55; }
-  .cal-day small {
-    font-size: .55rem; font-weight: 700; letter-spacing: .02em;
-    text-transform: uppercase; opacity: .8;
-  }
 
   .cal-summary {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -168,11 +193,12 @@
   .cal-hours-row strong { font-variant-numeric: tabular-nums; }
 
   @media (max-width: 560px) {
-    .cal-hero { flex-direction: column; text-align: center; padding: 18px; }
-    .cal-hero-figure svg { width: 108px; height: auto; }
-    .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; }
-    .cal-day small { display: none; }
+    .cal-hero { flex-direction: column; align-items: center; text-align: center; padding: 18px; min-height: 0; }
+    .cal-hero-figure { align-self: center; margin-bottom: 0; }
+    .cal-hero-figure img { width: 92px; height: auto; }
+    .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; padding: 4px 2px 2px; }
     .cal-day--today::after { display: none; }
+    .cal-day-char { width: 58%; max-width: 26px; }
     .cal-grid { gap: 4px; }
   }
 </style>
@@ -197,13 +223,13 @@
   <div class="cal-hero-figure">
     @include('member.partials.character', [
         'gender' => $s['parity'] === 'even' ? 'akhwat' : 'ikhwan',
-        'size' => 132,
+        'variant' => 'hero',
     ])
   </div>
 
   <div class="cal-hero-body">
     <p class="cal-hero-eyebrow">
-      {{ $s['parity'] === 'even' ? 'Akhwat' : 'Ikhwan' }} &middot; Jadwal {{ $s['parity'] === 'even' ? 'genap' : 'ganjil' }}
+      {{ $s['parity'] === 'even' ? 'Perempuan' : 'Laki-laki' }} &middot; Jadwal {{ $s['parity'] === 'even' ? 'genap' : 'ganjil' }}
     </p>
     <h3 class="cal-hero-title">
       @if ($s['parity'] === 'even')
@@ -249,7 +275,7 @@
 @if (! $s['membership'])
   <div class="mb-card" style="margin-bottom:16px;text-align:center;padding:28px 20px">
     <div style="display:flex;justify-content:center;margin-bottom:12px">
-      @include('member.partials.character', ['gender' => 'ikhwan', 'size' => 96])
+      @include('member.partials.character', ['gender' => $s['parity'] === 'even' ? 'akhwat' : 'ikhwan', 'size' => 96])
     </div>
     <h3 style="margin:0 0 8px;font-size:1rem">Belum ada membership aktif</h3>
     <p style="margin:0 0 16px;font-size:.84rem;line-height:1.6;color:var(--mut)">
@@ -263,9 +289,9 @@
     sampai <strong>{{ $s['membership']->ends_at->translatedFormat('d F Y') }}</strong>
     ({{ $s['membership']->plan?->name ?? '—' }}).
     @if ($s['parity'] === 'odd')
-      Kamu <strong>ikhwan</strong>, jadi boleh datang pada <strong>tanggal ganjil</strong>.
+      Kamu <strong>laki-laki</strong>, jadi boleh datang pada <strong>tanggal ganjil</strong>.
     @elseif ($s['parity'] === 'even')
-      Kamu <strong>akhwat</strong>, jadi boleh datang pada <strong>tanggal genap</strong>.
+      Kamu <strong>perempuan</strong>, jadi boleh datang pada <strong>tanggal genap</strong>.
     @endif
   </div>
 @endif
@@ -303,13 +329,18 @@
           };
           if ($day['is_today']) $cls .= ' cal-day--today';
           if ($day['is_past'] && $day['in_month']) $cls .= ' cal-day--past';
+
+          // Karakter mini: laki-laki untuk tanggal ganjil, perempuan untuk genap.
+          $dayGender = ((int) $day['day']) % 2 === 1 ? 'ikhwan' : 'akhwat';
         @endphp
         <div class="{{ $cls }}" title="{{ $day['reason'] ?? ($day['state'] === 'allowed' ? 'Bisa latihan' : '') }}">
-          <span>{{ $day['day'] }}</span>
-          @if ($day['in_month'] && $day['state'] === 'allowed')
-            <small>Bisa</small>
-          @elseif ($day['in_month'] && $day['state'] === 'blocked')
-            <small>Libur</small>
+          @if ($day['in_month'])
+            <span class="cal-day-num">{{ $day['day'] }}</span>
+            <span class="cal-day-char">
+              @include('member.partials.character-mini', ['gender' => $dayGender])
+            </span>
+          @else
+            <span class="cal-day-num">{{ $day['day'] }}</span>
           @endif
         </div>
       @endforeach

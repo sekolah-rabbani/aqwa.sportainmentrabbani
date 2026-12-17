@@ -142,8 +142,8 @@ class User extends Authenticatable
     }
 
     /**
-     * Jadwal gym dipisah: ikhwan (laki-laki) di tanggal ganjil,
-     * akhwat (perempuan) di tanggal genap.
+     * Jadwal gym dipisah: laki-laki di tanggal ganjil,
+     * perempuan di tanggal genap.
      */
     public function allowedDayParity(): ?string
     {

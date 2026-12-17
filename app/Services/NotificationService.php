@@ -53,7 +53,7 @@ class NotificationService
                 '<b>Nama</b>: '.$this->telegram->escape($user->name),
                 '<b>Email</b>: '.$this->telegram->escape((string) $user->email),
                 '<b>WhatsApp</b>: '.$this->telegram->escape((string) $user->phone),
-                '<b>Kategori</b>: '.($user->gender === 'akhwat' ? 'Akhwat' : 'Ikhwan'),
+                '<b>Kategori</b>: '.($user->gender === 'akhwat' ? 'Perempuan' : 'Laki-laki'),
                 '',
                 '<i>'.$this->now().'</i>',
             ]), 'user.registered');
