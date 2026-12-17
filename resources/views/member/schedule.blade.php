@@ -9,9 +9,8 @@
   /* ---------- hero karakter ---------- */
   .cal-hero {
     position: relative;
-    display: flex; align-items: flex-end; gap: 18px;
-    padding: 20px 22px;
-    min-height: 224px;
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 18px;
     border-radius: var(--r);
     overflow: hidden;
     margin-bottom: 16px;
@@ -32,27 +31,24 @@
       radial-gradient(120% 130% at 100% 0%, rgba(232,106,154,.22), transparent 58%),
       radial-gradient(90% 110% at 0% 100%, rgba(253,207,10,.14), transparent 62%);
   }
+  /* Avatar kecil: hanya setengah badan atas supaya wajah tetap terlihat. */
   .cal-hero-figure {
     position: relative;
     flex: 0 0 auto;
-    align-self: flex-end;
-    margin-bottom: -20px;
-    filter: drop-shadow(0 12px 26px rgba(0,0,0,.4));
-    animation: cal-float 4.5s ease-in-out infinite;
+    width: 58px; height: 58px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(255,255,255,.1);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
   }
+  .cal-hero-figure .aq-char-wrap,
   .cal-hero-figure img {
     display: block;
-    width: clamp(76px, 9vw, 96px);
-    height: auto;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: top center;
   }
-  @keyframes cal-float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cal-hero-figure { animation: none; }
-  }
-  .cal-hero-body { position: relative; min-width: 0; padding-bottom: 6px; }
+  .cal-hero-body { position: relative; min-width: 0; }
   .cal-hero-eyebrow {
     margin: 0 0 6px;
     font-size: .62rem; font-weight: 800;
@@ -128,16 +124,23 @@
     overflow: hidden;
   }
   .cal-day-num { line-height: 1.1; }
+  /* Karakter mini: crop setengah badan atas supaya wajah selalu terlihat. */
   .cal-day-char {
     position: absolute;
     left: 50%; bottom: 2px;
     transform: translateX(-50%);
-    width: 26%;
+    width: 30%;
+    aspect-ratio: 1 / 1.35;
+    overflow: hidden;
     pointer-events: none;
   }
-  .cal-day-char .cal-mini,
+  .cal-day-char .cal-mini {
+    display: block; width: 100%; height: 100%;
+  }
   .cal-day-char .cal-mini-img {
-    display: block; width: 100%; height: auto;
+    display: block; width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: top center;
   }
   .cal-day--allowed .cal-day-char { opacity: 1; }
   .cal-day--blocked .cal-day-char { opacity: .35; filter: grayscale(.6); }
@@ -189,12 +192,13 @@
   .cal-hours-row strong { font-variant-numeric: tabular-nums; }
 
   @media (max-width: 560px) {
-    .cal-hero { flex-direction: column; align-items: center; text-align: center; padding: 18px; min-height: 0; }
-    .cal-hero-figure { align-self: center; margin-bottom: 0; }
-    .cal-hero-figure img { width: 92px; height: auto; }
+    .cal-hero { gap: 12px; padding: 14px; }
+    .cal-hero-figure { width: 52px; height: 52px; border-radius: 12px; }
+    .cal-hero-title { font-size: 1rem; }
+    .cal-hero-sub { font-size: .74rem; }
     .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; padding: 4px 2px 2px; }
     .cal-day--today::after { display: none; }
-    .cal-day-char { width: 30%; }
+    .cal-day-char { width: 34%; }
     .cal-grid { gap: 4px; }
   }
 </style>
@@ -263,7 +267,7 @@
     <strong style="color:var(--green)">{{ $s['allowed'] }} hari</strong>
   </div>
   <div class="cal-stat">
-    <small>Hari terlarang</small>
+    <small>Tidak bisa latihan</small>
     <strong style="color:var(--red)">{{ $s['blocked'] }} hari</strong>
   </div>
 </div>

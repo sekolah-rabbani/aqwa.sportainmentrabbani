@@ -23,9 +23,10 @@
 
   $label = $isIkhwan ? 'Laki-laki' : 'Perempuan';
 
+  // Tanpa 'size', ukuran sepenuhnya diatur CSS pemanggil.
   $style = $size
       ? 'display:block;width:'.(int) $size.'px;height:auto'
-      : 'display:block;height:auto';
+      : 'display:block';
 
   // Karakter hero tampil di atas fold, jadi jangan lazy-load.
   $loading = $variant === 'hero' ? 'eager' : 'lazy';
