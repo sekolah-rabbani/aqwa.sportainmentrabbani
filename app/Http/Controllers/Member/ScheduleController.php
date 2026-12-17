@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Member;
 
 use App\Http\Controllers\Controller;
+use App\Models\GymClosure;
 use App\Services\OperatingHoursService;
 use App\Services\ScheduleCalendarService;
 use Illuminate\Contracts\View\View;
@@ -12,7 +13,8 @@ use Illuminate\Http\Request;
  * Kalender jadwal latihan member.
  *
  * Menampilkan hari mana saja yang boleh dipakai latihan selama masa
- * membership berjalan, sesuai jadwal ganjil/genap per gender.
+ * membership berjalan, sesuai jadwal ganjil/genap per gender, plus
+ * tanggal gym tutup (libur / maintenance).
  */
 class ScheduleController extends Controller
 {
@@ -48,9 +50,19 @@ class ScheduleController extends Controller
             ];
         }
 
+        // Penutupan terdekat (hari ini dan seterusnya) untuk daftar ringkas.
+        $upcomingClosures = GymClosure::query()
+            ->active()
+            ->whereDate('end_date', '>=', now('Asia/Jakarta')->toDateString())
+            ->orderBy('start_date')
+            ->orderBy('start_time')
+            ->limit(5)
+            ->get();
+
         return view('member.schedule', [
             'calendar' => $calendar,
             'hoursByDay' => $hoursByDay,
+            'upcomingClosures' => $upcomingClosures,
             'user' => $user,
         ]);
     }

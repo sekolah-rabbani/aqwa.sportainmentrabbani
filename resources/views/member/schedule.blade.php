@@ -97,6 +97,7 @@
   .cal-dot { width: 11px; height: 11px; border-radius: 4px; display: inline-block; }
   .cal-dot--ok { background: var(--green); }
   .cal-dot--no { background: var(--red); }
+  .cal-dot--closed { background: #e0a33a; }
   .cal-dot--out { background: #d6d6db; }
 
   .cal-grid {
@@ -145,6 +146,7 @@
   .cal-day--allowed .cal-day-char { opacity: 1; }
   .cal-day--blocked .cal-day-char { opacity: .35; filter: grayscale(.6); }
   .cal-day--outside .cal-day-char { opacity: .18; filter: grayscale(1); }
+  .cal-day--closed .cal-day-char { opacity: .2; filter: grayscale(1); }
   .cal-day--other { background: transparent; border-color: transparent; color: #c9c9cf; }
   .cal-day--allowed {
     background: var(--green-soft); border-color: rgba(28,107,58,.28); color: var(--green);
@@ -154,6 +156,38 @@
   }
   .cal-day--outside {
     background: #f2f2f5; border-color: var(--line); color: #a5a5ad;
+  }
+  /* Gym tutup dari admin: libur / maintenance. */
+  .cal-day--closed {
+    background: repeating-linear-gradient(
+      -45deg,
+      #fdf3e3, #fdf3e3 6px,
+      #fbe9cd 6px, #fbe9cd 12px
+    );
+    border-color: rgba(168,106,0,.35);
+    color: #a86a00;
+  }
+  .cal-day--closed .cal-day-num { opacity: .8; }
+  .cal-day-flag {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 3px 2px 4px;
+    font-size: .56rem; font-weight: 800;
+    letter-spacing: .02em; text-transform: uppercase;
+    text-align: center; white-space: nowrap;
+    color: #8a5a00;
+    background: rgba(253, 233, 205, .95);
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .cal-day--closed .cal-day-flag {
+    background: rgba(224, 163, 58, .28);
+    font-size: .6rem;
+    color: #7a4d00;
+  }
+  /* Penutupan sebagian: karakter dinaikkan supaya tidak tertutup label. */
+  .cal-day--partial .cal-day-char {
+    bottom: 24px;
+    width: 24%;
   }
   .cal-day--today {
     box-shadow: 0 0 0 2px var(--yellow) inset;
@@ -191,6 +225,26 @@
   .cal-hours-row span { color: var(--mut); }
   .cal-hours-row strong { font-variant-numeric: tabular-nums; }
 
+  /* Daftar penutupan gym terdekat */
+  .cal-closures { display: flex; flex-direction: column; gap: 10px; }
+  .cal-closure-row {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 11px 12px; border-radius: 12px;
+    border: 1px solid rgba(168,106,0,.22);
+    background: #fdf7ec;
+  }
+  .cal-closure-icon {
+    flex: 0 0 auto;
+    width: 34px; height: 34px; border-radius: 10px;
+    display: grid; place-items: center;
+    background: rgba(224,163,58,.22); color: #a86a00;
+    font-size: 14px;
+  }
+  .cal-closure-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .cal-closure-body strong { font-size: .86rem; color: var(--ink); }
+  .cal-closure-body span { font-size: .76rem; color: #8a6a2a; }
+  .cal-closure-body small { font-size: .72rem; color: var(--mut); line-height: 1.5; }
+
   @media (max-width: 560px) {
     .cal-hero { gap: 12px; padding: 14px; }
     .cal-hero-figure { width: 52px; height: 52px; border-radius: 12px; }
@@ -199,6 +253,9 @@
     .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; padding: 4px 2px 2px; }
     .cal-day--today::after { display: none; }
     .cal-day-char { width: 34%; }
+    .cal-day--partial .cal-day-char { bottom: 20px; width: 26%; }
+    .cal-day-flag { font-size: .48rem; padding: 2px 1px 3px; }
+    .cal-day--closed .cal-day-flag { font-size: .52rem; }
     .cal-grid { gap: 4px; }
   }
 </style>
@@ -309,6 +366,7 @@
   <div class="cal-legend">
     <span><i class="cal-dot cal-dot--ok"></i> Bisa latihan</span>
     <span><i class="cal-dot cal-dot--no"></i> Bukan jadwal kamu</span>
+    <span><i class="cal-dot cal-dot--closed"></i> Gym tutup</span>
     <span><i class="cal-dot cal-dot--out"></i> Di luar masa aktif</span>
   </div>
 
@@ -324,21 +382,36 @@
           $cls .= match ($day['state']) {
               'allowed' => ' cal-day--allowed',
               'blocked' => ' cal-day--blocked',
+              'closed' => ' cal-day--closed',
               'outside' => ' cal-day--outside',
               default => ' cal-day--other',
           };
           if ($day['is_today']) $cls .= ' cal-day--today';
           if ($day['is_past'] && $day['in_month']) $cls .= ' cal-day--past';
+          if (! empty($day['partial'])) $cls .= ' cal-day--partial';
 
           // Karakter mini: laki-laki untuk tanggal ganjil, perempuan untuk genap.
           $dayGender = ((int) $day['day']) % 2 === 1 ? 'ikhwan' : 'akhwat';
+
+          $tip = $day['reason'] ?? ($day['state'] === 'allowed' ? 'Bisa latihan' : '');
+          if (! empty($day['closure_title']) && $day['state'] !== 'closed') {
+              $tip = trim($day['closure_title'].' — '.$tip, ' —');
+          }
         @endphp
-        <div class="{{ $cls }}" title="{{ $day['reason'] ?? ($day['state'] === 'allowed' ? 'Bisa latihan' : '') }}">
+        <div class="{{ $cls }}" title="{{ $tip }}">
           @if ($day['in_month'])
             <span class="cal-day-num">{{ $day['day'] }}</span>
-            <span class="cal-day-char">
-              @include('member.partials.character-mini', ['gender' => $dayGender])
-            </span>
+
+            @if ($day['state'] === 'closed')
+              <span class="cal-day-flag">Tutup</span>
+            @else
+              <span class="cal-day-char">
+                @include('member.partials.character-mini', ['gender' => $dayGender])
+              </span>
+              @if (! empty($day['partial']))
+                <span class="cal-day-flag">{{ $day['closure_label'] }}</span>
+              @endif
+            @endif
           @else
             <span class="cal-day-num">{{ $day['day'] }}</span>
           @endif
@@ -347,6 +420,44 @@
     @endforeach
   </div>
 </div>
+
+@if (! empty($upcomingClosures) && $upcomingClosures->count())
+  <div class="mb-card" style="margin-bottom:16px">
+    <div class="mb-card-head">
+      <h3>Gym tutup</h3>
+      <small>Jadwal terdekat</small>
+    </div>
+
+    <div class="cal-closures">
+      @foreach ($upcomingClosures as $c)
+        <div class="cal-closure-row">
+          <div class="cal-closure-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18"/>
+              <path d="M9.5 15.5l5 5M14.5 15.5l-5 5"/>
+            </svg>
+          </div>
+          <div class="cal-closure-body">
+            <strong>{{ $c->title }}</strong>
+            <span>
+              {{ $c->date_range_label }}
+              &middot;
+              @if ($c->is_all_day)
+                Tutup sepanjang hari
+              @else
+                Tutup {{ $c->time_range_label }}
+              @endif
+            </span>
+            @if ($c->description)
+              <small>{{ $c->description }}</small>
+            @endif
+          </div>
+        </div>
+      @endforeach
+    </div>
+  </div>
+@endif
 
 <div class="mb-card">
   <div class="mb-card-head">

@@ -2,31 +2,110 @@
 
 namespace App\Services;
 
+use App\Models\GymClosure;
 use App\Models\OperatingHour;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
- * Jam operasional gym + hitungan sisa waktu hari ini.
+ * Jam operasional gym + penutupan (libur / maintenance).
  *
- * Dipakai untuk memberi peringatan pada paket Per Visit, karena tiket visit
- * hanya berlaku pada hari pembelian dan tidak bisa di-reschedule.
+ * Dipakai untuk:
+ *  - memberi peringatan pada paket Per Visit (tiket hanya berlaku hari pembelian)
+ *  - menampilkan status buka/tutup hari ini
+ *  - menandai kalender member: tanggal yang ditutup penuh atau sebagian
  */
 class OperatingHoursService
 {
+    /** @var Collection<int, GymClosure>|null */
+    protected ?Collection $closureCache = null;
+
     public function now(): Carbon
     {
         return Carbon::now('Asia/Jakarta');
     }
 
     /**
-     * Jam operasional untuk tanggal tertentu.
+     * Semua penutupan aktif (di-cache per request).
      *
-     * @return array{open:?Carbon,close:?Carbon,label:?string,is_open_now:bool,minutes_left:int,closes_at:?string}
+     * @return Collection<int, GymClosure>
+     */
+    public function closures(): Collection
+    {
+        return $this->closureCache ??= GymClosure::query()
+            ->active()
+            ->orderBy('start_date')
+            ->orderBy('start_time')
+            ->get();
+    }
+
+    /**
+     * Penutupan yang berlaku pada satu tanggal.
+     *
+     * @return Collection<int, GymClosure>
+     */
+    public function closuresOn(Carbon $date): Collection
+    {
+        $day = $date->copy()->startOfDay();
+
+        return $this->closures()
+            ->filter(fn (GymClosure $c) => $c->start_date->lte($day) && $c->end_date->gte($day))
+            ->values();
+    }
+
+    /**
+     * Apakah tanggal ditutup penuh (tidak bisa latihan sama sekali).
+     */
+    public function isClosedAllDay(Carbon $date): bool
+    {
+        return $this->closuresOn($date)->contains(fn (GymClosure $c) => $c->coversWholeDay());
+    }
+
+    /**
+     * Penutupan sebagian pada tanggal (jam tertentu saja).
+     *
+     * @return Collection<int, GymClosure>
+     */
+    public function partialClosuresOn(Carbon $date): Collection
+    {
+        return $this->closuresOn($date)
+            ->reject(fn (GymClosure $c) => $c->coversWholeDay())
+            ->values();
+    }
+
+    /**
+     * Jam operasional untuk tanggal tertentu, sudah memperhitungkan penutupan.
+     *
+     * @return array{
+     *   open:?Carbon, close:?Carbon, label:?string,
+     *   is_open_now:bool, minutes_left:int, closes_at:?string,
+     *   is_closed:bool, closure:?GymClosure, closures:Collection<int, GymClosure>,
+     *   note:?string
+     * }
      */
     public function forDate(?Carbon $date = null): array
     {
         $date = ($date ?? $this->now())->copy();
         $dayIndex = $this->dayIndex($date);
+
+        $closures = $this->closuresOn($date);
+        $fullClosure = $closures->first(fn (GymClosure $c) => $c->coversWholeDay());
+
+        // Tutup penuh: tidak ada jam buka sama sekali.
+        if ($fullClosure) {
+            return [
+                'open' => null,
+                'close' => null,
+                'label' => $fullClosure->title,
+                'is_open_now' => false,
+                'minutes_left' => 0,
+                'closes_at' => null,
+                'is_closed' => true,
+                'closure' => $fullClosure,
+                'closures' => $closures,
+                'note' => $fullClosure->title,
+            ];
+        }
 
         $rows = OperatingHour::query()->where('is_active', true)->orderBy('sort_order')->get();
 
@@ -49,11 +128,15 @@ class OperatingHoursService
                 'is_open_now' => false,
                 'minutes_left' => 0,
                 'closes_at' => null,
+                'is_closed' => true,
+                'closure' => null,
+                'closures' => $closures,
+                'note' => 'Tutup',
             ];
         }
 
-        $openTime = \App\Models\OperatingHour::normalizeTime($match->open_time) ?? '00:00';
-        $closeTime = \App\Models\OperatingHour::normalizeTime($match->close_time) ?? '00:00';
+        $openTime = OperatingHour::normalizeTime($match->open_time) ?? '00:00';
+        $closeTime = OperatingHour::normalizeTime($match->close_time) ?? '00:00';
 
         $open = $date->copy()->setTimeFromTimeString($openTime.':00');
         $close = $date->copy()->setTimeFromTimeString($closeTime.':00');
@@ -65,6 +148,14 @@ class OperatingHoursService
             ? max(0, (int) $now->diffInMinutes($close, false))
             : 0;
 
+        // Penutupan sebagian: jam buka tetap, tapi ada catatan.
+        $partial = $closures->reject(fn (GymClosure $c) => $c->coversWholeDay())->values();
+        $note = null;
+
+        if ($partial->isNotEmpty()) {
+            $note = $partial->map(fn (GymClosure $c) => $c->title.' ('.$c->time_range_label.')')->implode(', ');
+        }
+
         return [
             'open' => $open,
             'close' => $close,
@@ -72,6 +163,10 @@ class OperatingHoursService
             'is_open_now' => $isOpenNow,
             'minutes_left' => $minutesLeft,
             'closes_at' => $closeTime,
+            'is_closed' => false,
+            'closure' => null,
+            'closures' => $closures,
+            'note' => $note,
         ];
     }
 
@@ -81,6 +176,10 @@ class OperatingHoursService
     public function remainingLabel(?Carbon $date = null): ?string
     {
         $info = $this->forDate($date);
+
+        if ($info['is_closed']) {
+            return $info['note'] ? 'Gym tutup: '.$info['note'].'.' : 'Gym tutup hari ini.';
+        }
 
         if ($info['close'] === null) {
             return null;
@@ -119,4 +218,5 @@ class OperatingHoursService
     protected function dayIndex(Carbon $date): int
     {
         return (int) $date->dayOfWeekIso - 1;
-    }}
+    }
+}

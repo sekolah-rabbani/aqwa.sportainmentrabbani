@@ -1450,6 +1450,9 @@
   // Jam operasional per hari (0 = Senin ... 6 = Minggu), dikirim dari server.
   var operatingHours = @json($operatingHoursJson ?? []);
 
+  // Penutupan gym (libur / maintenance) dari admin.
+  var gymClosures = @json($gymClosuresJson ?? []);
+
   // Waktu server (Asia/Jakarta). Jangan pakai jam browser: bisa beda zona waktu
   // dan membuat tanggal kunjungan meleset ke lusa.
   var serverNow = @json($serverNowJson ?? null);
@@ -1474,6 +1477,36 @@
     if (!hhmm) return null;
     var p = String(hhmm).split(':');
     return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+  }
+
+  /**
+   * Penutupan gym yang berlaku pada tanggal tertentu.
+   * Mengembalikan objek closure kalau tanggal itu tutup penuh, atau kalau
+   * sekarang berada di dalam jam tutup sebagian.
+   */
+  function closureForDate(date, isToday) {
+    if (!Array.isArray(gymClosures) || !gymClosures.length) return null;
+
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var key = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+    var nowMins = serverMinutes();
+
+    for (var i = 0; i < gymClosures.length; i++) {
+      var c = gymClosures[i];
+      if (!c.start || !c.end) continue;
+      if (key < c.start || key > c.end) continue;
+
+      if (c.all_day) return c;
+
+      var cs = toMinutes(c.start_time);
+      var ce = toMinutes(c.end_time);
+      if (cs === null || ce === null) return c;
+
+      // Untuk hari ini, hanya blokir kalau sekarang di dalam jam tutup.
+      if (isToday && nowMins >= cs && nowMins < ce) return c;
+    }
+
+    return null;
   }
 
   /**
@@ -1947,7 +1980,24 @@
         var closedNow = isToday && hours && toMinutes(hours.close) !== null
           && serverMinutes() >= toMinutes(hours.close);
 
-        if (closedNow) {
+        // Penutupan gym dari admin: libur penuh atau maintenance sebagian jam.
+        var closureToday = closureForDate(d, isToday);
+
+        if (closureToday) {
+          closedNow = true;
+
+          if (visitAlertText) {
+            visitAlertText.innerHTML = '<strong>Gym tutup: ' + closureToday.title + '.</strong> ' +
+              'Tiket Per Visit hanya berlaku pada hari pembelian, jadi tiket yang dibeli sekarang ' +
+              'langsung hangus. Pilih paket membership, atau kembali lagi setelah gym buka.';
+          }
+
+          if (visitHint) {
+            visitHint.textContent = 'Paket Per Visit tidak tersedia karena gym tutup.';
+          }
+        }
+
+        if (closedNow && !closureToday) {
           if (visitAlertText) {
             visitAlertText.innerHTML = '<strong>Jam operasional hari ini sudah tutup (' + hours.close + ').</strong> ' +
               'Tiket Per Visit hanya berlaku pada hari pembelian, jadi tiket yang dibeli sekarang ' +

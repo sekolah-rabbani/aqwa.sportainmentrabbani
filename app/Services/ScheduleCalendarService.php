@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\GymClosure;
 use App\Models\Membership;
 use App\Models\User;
 use Carbon\Carbon;
@@ -14,11 +15,14 @@ use Carbon\Carbon;
  *   - Laki-laki : tanggal ganjil
  *   - Perempuan : tanggal genap
  *
- * Hari di luar masa membership, atau tanggal yang tidak sesuai jadwal
- * gender, ditandai tidak tersedia.
+ * Hari di luar masa membership, tanggal yang tidak sesuai jadwal gender,
+ * dan tanggal yang ditutup admin (libur/maintenance) ditandai tidak tersedia.
  */
 class ScheduleCalendarService
 {
+    public function __construct(
+        protected OperatingHoursService $hours,
+    ) {}
     /**
      * Bangun satu bulan kalender untuk user.
      *
@@ -54,6 +58,7 @@ class ScheduleCalendarService
         $allowedCount = 0;
         $blockedCount = 0;
         $outsideCount = 0;
+        $closedCount = 0;
 
         while ($cursor->lte($gridEnd)) {
             $week = [];
@@ -66,6 +71,8 @@ class ScheduleCalendarService
                     $allowedCount++;
                 } elseif ($info['state'] === 'blocked') {
                     $blockedCount++;
+                } elseif ($info['state'] === 'closed') {
+                    $closedCount++;
                 } else {
                     $outsideCount++;
                 }
@@ -87,6 +94,7 @@ class ScheduleCalendarService
                 'allowed' => $allowedCount,
                 'blocked' => $blockedCount,
                 'outside' => $outsideCount,
+                'closed' => $closedCount,
                 'membership' => $membership,
                 'parity' => $user->allowedDayParity(),
                 'parity_label' => $user->parityLabel(),
@@ -105,6 +113,7 @@ class ScheduleCalendarService
      * state:
      *   allowed  = boleh latihan
      *   blocked  = tidak sesuai jadwal gender
+     *   closed   = gym tutup (libur / maintenance) — hanya sebagian jam
      *   outside  = di luar masa membership
      *   other    = di luar bulan yang ditampilkan
      *
@@ -127,15 +136,41 @@ class ScheduleCalendarService
             'is_past' => $day->lt($now),
             'state' => 'other',
             'reason' => null,
+            'closure' => null,
+            'closure_label' => null,
+            'closure_title' => null,
+            'partial' => false,
         ];
 
         if (! $inMonth) {
             return $base;
         }
 
+        // Penutupan dari admin: libur / maintenance / acara internal.
+        $closures = $this->hours->closuresOn($day);
+        $fullClosure = $closures->first(fn (GymClosure $c) => $c->coversWholeDay());
+        $partialClosures = $closures->reject(fn (GymClosure $c) => $c->coversWholeDay())->values();
+
+        $closureMeta = [
+            'closure' => $fullClosure ?? $partialClosures->first(),
+            'closure_label' => $fullClosure
+                ? 'Tutup'
+                : ($partialClosures->isNotEmpty() ? $partialClosures->first()->short_label : null),
+            'closure_title' => $fullClosure?->title ?? $partialClosures->first()?->title,
+            'partial' => ! $fullClosure && $partialClosures->isNotEmpty(),
+        ];
+
+        // Tutup penuh: tidak bisa latihan sama sekali, apa pun jadwal gendernya.
+        if ($fullClosure) {
+            return array_merge($base, $closureMeta, [
+                'state' => 'closed',
+                'reason' => $fullClosure->title,
+            ]);
+        }
+
         // Belum/tidak punya membership aktif.
         if (! $membership) {
-            return array_merge($base, [
+            return array_merge($base, $closureMeta, [
                 'state' => 'outside',
                 'reason' => 'Belum ada membership aktif',
             ]);
@@ -145,7 +180,7 @@ class ScheduleCalendarService
         $endsAt = $membership->ends_at->copy()->startOfDay();
 
         if ($day->lt($startsAt) || $day->gt($endsAt)) {
-            return array_merge($base, [
+            return array_merge($base, $closureMeta, [
                 'state' => 'outside',
                 'reason' => $day->lt($startsAt)
                     ? 'Sebelum masa aktif dimulai'
@@ -155,15 +190,18 @@ class ScheduleCalendarService
 
         // Sesuai jadwal gender?
         if (! $user->canAttendOn($day)) {
-            return array_merge($base, [
+            return array_merge($base, $closureMeta, [
                 'state' => 'blocked',
                 'reason' => 'Bukan jadwal '.($user->gender === 'ikhwan' ? 'laki-laki (ganjil)' : 'perempuan (genap)'),
             ]);
         }
 
-        return array_merge($base, [
+        // Boleh latihan, tapi mungkin ada penutupan sebagian jam.
+        return array_merge($base, $closureMeta, [
             'state' => 'allowed',
-            'reason' => null,
+            'reason' => $partialClosures->isNotEmpty()
+                ? $partialClosures->map(fn (GymClosure $c) => $c->title.' ('.$c->time_range_label.')')->implode(', ')
+                : null,
         ]);
     }
 
@@ -205,6 +243,7 @@ class ScheduleCalendarService
                 $cursor->gte($membership->starts_at->copy()->startOfDay())
                 && $cursor->lte($membership->ends_at->copy()->startOfDay())
                 && $user->canAttendOn($cursor)
+                && ! $this->hours->isClosedAllDay($cursor)
             ) {
                 $out[] = $cursor->toDateString();
             }

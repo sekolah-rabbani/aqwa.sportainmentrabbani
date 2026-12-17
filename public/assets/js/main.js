@@ -193,6 +193,30 @@
     var isOpen = false;
     var label = 'Buka setiap hari';
 
+    // Penutupan dari admin (libur / maintenance).
+    var closures = Array.isArray(window.__gymClosures) ? window.__gymClosures : [];
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var todayKey = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+
+    var activeClosure = null;
+    for (var c = 0; c < closures.length; c++) {
+      var cl = closures[c];
+      if (!cl.start || !cl.end) continue;
+      if (todayKey < cl.start || todayKey > cl.end) continue;
+
+      if (cl.all_day) { activeClosure = cl; break; }
+
+      var cs = toMinutes(cl.start_time);
+      var ce = toMinutes(cl.end_time);
+      if (minutes >= cs && minutes < ce) { activeClosure = cl; break; }
+    }
+
+    if (activeClosure) {
+      hoursStatus.classList.add('is-closed');
+      hoursStatusText.textContent = 'Tutup — ' + activeClosure.title;
+      return;
+    }
+
     if (today) {
       var openAt = toMinutes(today.open);
       var closeAt = toMinutes(today.close);

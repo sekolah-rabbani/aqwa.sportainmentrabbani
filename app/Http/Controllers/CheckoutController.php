@@ -95,6 +95,7 @@ class CheckoutController extends Controller
                 'discount_percent' => $p->discount_percent,
             ])->values(),
             'operatingHoursJson' => $this->operatingHoursByDay(),
+            'gymClosuresJson' => $this->gymClosuresForJs(),
 
             // Waktu server (Asia/Jakarta) supaya JS tidak memakai jam browser
             // yang bisa beda zona waktu dan menggeser tanggal kunjungan.
@@ -160,6 +161,30 @@ class CheckoutController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * Penutupan gym (libur / maintenance) untuk JS checkout.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function gymClosuresForJs(): array
+    {
+        return \App\Models\GymClosure::query()
+            ->active()
+            ->whereDate('end_date', '>=', now('Asia/Jakarta')->toDateString())
+            ->orderBy('start_date')
+            ->get()
+            ->map(fn ($c) => [
+                'title' => $c->title,
+                'start' => $c->start_date?->format('Y-m-d'),
+                'end' => $c->end_date?->format('Y-m-d'),
+                'start_time' => $c->is_all_day ? null : $c->start_time,
+                'end_time' => $c->is_all_day ? null : $c->end_time,
+                'all_day' => (bool) $c->is_all_day,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

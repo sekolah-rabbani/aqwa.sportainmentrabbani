@@ -24,6 +24,24 @@
         @endforeach
       </ul>
 
+      @if (! empty($upcomingClosures) && $upcomingClosures->count())
+        <div class="hours-closures">
+          <p class="hours-closures-title">Jadwal tutup terdekat</p>
+          <ul>
+            @foreach ($upcomingClosures as $c)
+              <li>
+                <strong>{{ $c->title }}</strong>
+                <span>
+                  {{ $c->date_range_label }}
+                  &middot;
+                  {{ $c->is_all_day ? 'Tutup sepanjang hari' : 'Tutup '.$c->time_range_label }}
+                </span>
+              </li>
+            @endforeach
+          </ul>
+        </div>
+      @endif
+
       <p class="hours-status" id="hoursStatus">
         <span class="hours-dot" aria-hidden="true"></span>
         <span id="hoursStatusText">Buka setiap hari</span>
@@ -48,6 +66,21 @@
             'days' => $r->days,
         ];
     })->values();
+
+    // Penutupan gym (libur / maintenance) untuk status buka/tutup di JS.
+    $closuresJson = collect($upcomingClosures ?? [])->map(function ($c) {
+        return [
+            'title' => $c->title,
+            'start' => $c->start_date?->format('Y-m-d'),
+            'end' => $c->end_date?->format('Y-m-d'),
+            'start_time' => $c->is_all_day ? null : $c->start_time,
+            'end_time' => $c->is_all_day ? null : $c->end_time,
+            'all_day' => (bool) $c->is_all_day,
+        ];
+    })->values();
 @endphp
-<script>window.__operatingHours = @json($hoursJson);</script>
+<script>
+  window.__operatingHours = @json($hoursJson);
+  window.__gymClosures = @json($closuresJson);
+</script>
 @endpush

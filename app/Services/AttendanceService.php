@@ -187,6 +187,31 @@ class AttendanceService
             ];
         }
 
+        // Gym tutup (libur / maintenance) dari admin.
+        $hours = app(\App\Services\OperatingHoursService::class);
+        $hoursToday = $hours->forDate($at);
+
+        if ($hoursToday['is_closed']) {
+            return [
+                'ok' => false,
+                'message' => 'Gym tutup hari ini'.($hoursToday['note'] ? ': '.$hoursToday['note'] : '').'.',
+                'attendance' => null,
+                'access' => [],
+            ];
+        }
+
+        // Penutupan sebagian: tolak kalau sekarang di dalam jam tutup.
+        foreach ($hoursToday['closures'] as $closure) {
+            if (! $closure->coversWholeDay() && $closure->coversTime($at)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Gym tutup sementara: '.$closure->title.' ('.$closure->time_range_label.').',
+                    'attendance' => null,
+                    'access' => [],
+                ];
+            }
+        }
+
         $access = $this->accessFor($user, $at);
 
         if (! $access['ok']) {
