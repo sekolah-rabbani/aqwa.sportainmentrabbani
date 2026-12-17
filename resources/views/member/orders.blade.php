@@ -63,7 +63,7 @@
                 @elseif ($order->status === 'failed')
                   <span class="mb-badge mb-badge-danger">Ditolak</span>
                 @else
-                  <span class="mb-badge mb-badge-danger">{{ ucfirst($order->status) }}</span>
+                  <span class="mb-badge mb-badge-danger">{{ $order->status_label }}</span>
                 @endif
               </td>
               <td style="font-size:12px;color:var(--mut)">{{ $order->created_at?->translatedFormat('d M Y') }}</td>

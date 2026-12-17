@@ -34,7 +34,7 @@
         @elseif ($isUnpaid)
           <span class="mb-badge mb-badge-warn">Belum bayar</span>
         @else
-          <span class="mb-badge mb-badge-danger">{{ ucfirst($order->status) }}</span>
+          <span class="mb-badge mb-badge-danger">{{ $order->status_label }}</span>
         @endif
       </div>
 

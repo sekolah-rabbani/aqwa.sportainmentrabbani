@@ -162,6 +162,24 @@ class Order extends Model
         return $this->status === 'paid';
     }
 
+    /**
+     * Label status pesanan.
+     *
+     * 'failed' dipakai untuk pesanan yang DITOLAK admin (bukan kegagalan
+     * sistem), jadi labelnya "Ditolak" supaya tidak menyesatkan.
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'unpaid' => 'Belum bayar',
+            'paid' => 'Lunas',
+            'failed' => 'Ditolak',
+            'expired' => 'Kedaluwarsa',
+            'refunded' => 'Dikembalikan',
+            default => ucfirst((string) $this->status),
+        };
+    }
+
     public function getIsCashAttribute(): bool
     {
         return $this->payment_type === 'cash';
