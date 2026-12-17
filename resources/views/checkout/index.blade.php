@@ -210,17 +210,13 @@
   .co-acc-logo--manual { color: #8a5a00; }
   .co-acc-logo--qris_static { color: #b3261e; }
   .co-acc-logo--cash { color: #1c6b3a; }
-  @if ($kpkEligible ?? false)
   .co-acc-logo--kpk { color: #5b3fa8; }
-  @endif
   .co-acc-item.is-open .co-acc-logo--va,
   .co-acc-item.is-open .co-acc-logo--ewallet,
   .co-acc-item.is-open .co-acc-logo--qris,
   .co-acc-item.is-open .co-acc-logo--manual,
   .co-acc-item.is-open .co-acc-logo--qris_static,
-  @if ($kpkEligible ?? false)
   .co-acc-item.is-open .co-acc-logo--kpk,
-  @endif
   .co-acc-item.is-open .co-acc-logo--cash { color: var(--yellow); }
 
   .co-acc-main { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -238,13 +234,11 @@
   .co-acc-tag--instant { background: #e6f6ec; color: #1c6b3a; }
   .co-acc-tag--manual { background: #fff4e0; color: #8a5a00; }
   .co-acc-tag--cash { background: #e6f6ec; color: #1c6b3a; }
-  @if ($kpkEligible ?? false)
   .co-acc-tag--kpk { background: #efe9fb; color: #5b3fa8; }
 
   /* Metode lain dikunci saat KPK aktif */
   .co-acc-item.is-locked { opacity: .45; pointer-events: none; }
   .co-acc-item.is-locked .co-acc-head { cursor: not-allowed; }
-  @endif
   .co-note {
     padding: 12px 14px;
     border-radius: 12px;
@@ -1101,11 +1095,11 @@
         <div class="co-acc" id="coAcc">
 
           {{-- ============ KPK (Kredit Pembelanjaan Karyawan) ============ --}}
-          {{-- Hanya dirender kalau member memang pernah terhubung ke NIK
-               karyawan. Member biasa tidak boleh tahu mekanisme ini ada,
-               termasuk lewat view-source. --}}
-          @if ($kpkEligible ?? false)
-            <div class="co-acc-item" id="coAccKpk" data-acc="kpk" data-type="kpk" data-method-code="kpk" hidden>
+          {{-- Selalu dirender tapi tersembunyi. Baru muncul setelah member
+               memasukkan NIK karyawan yang valid. Tidak ada petunjuk di UI
+               bahwa mekanisme ini ada; penyalahgunaan dicegah oleh validasi
+               server (cek NIK ke HR, kuota 2 akun, persetujuan admin). --}}
+          <div class="co-acc-item" id="coAccKpk" data-acc="kpk" data-type="kpk" data-method-code="kpk" hidden>
               <button type="button" class="co-acc-head" aria-expanded="false">
                 <span class="co-acc-logo co-acc-logo--kpk">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h5"/><circle cx="17.5" cy="15" r="1.6"/></svg>
@@ -1136,7 +1130,6 @@
                 </div>
               </div>
             </div>
-          @endif
 
           {{-- ============ BAYAR DI TEMPAT ============ --}}
           @if ($cashUsable->count())
@@ -1396,14 +1389,10 @@
           Diundang teman? Masukkan nomor HP atau kode member temanmu.
           Voucher untuknya dikirim setelah pembayaranmu lunas.
         </p>
-
-        @if ($kpkEligible ?? false)
           {{-- DEKLARASI HUBUNGAN (KPK) --}}
           {{-- Kotak ini hanya muncul kalau member memasukkan NIK karyawan yang
-               valid. Tidak ada petunjuk di UI bahwa mekanisme ini ada, supaya
-               member biasa tidak mengetahuinya. --}}
-          {{-- Sistem tidak menebak karyawan/keluarga dari urutan pendaftaran.
-               Member wajib menyatakan hubungannya, lalu admin memverifikasi. --}}
+               valid. Sistem tidak menebak karyawan/keluarga dari urutan
+               pendaftaran: member menyatakan hubungannya, admin memverifikasi. --}}
           <div id="kpkRelationBox" hidden style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#faf9ff">
             <p style="margin:0 0 10px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#5b3fa8">
               Hubungan dengan pemilik NIK
@@ -1425,7 +1414,6 @@
               KPK baru bisa diverifikasi setelah disetujui admin.
             </p>
           </div>
-        @endif
       </div>
 
       <div class="co-sum-total">
@@ -1534,8 +1522,6 @@
   var voucherRemove = document.getElementById('voucherRemove');
 
   var appliedVoucher = null;
-
-  @if ($kpkEligible ?? false)
   /*
    * ---------- KPK (Kredit Pembelanjaan Karyawan) ----------
    *
@@ -1643,20 +1629,6 @@
 
     syncKpkRelation();
   }
-  @else
-  // Member biasa: tidak ada logika KPK yang dikirim ke browser.
-  var KPK_ENABLED = false;
-  var appliedKpk = null;
-  var kpkItem = null;
-  var kpkMeta = null;
-  var kpkSyncing = false;
-  var kpkRelationBox = null;
-  var kpkRelationNote = null;
-  var employeeRelation = null;
-  function kpkAllowed() { return false; }
-  function syncKpkRelation() {}
-  function syncKpk() {}
-  @endif
   var csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value;
 
@@ -2037,7 +2009,7 @@
       sumFeeRow.style.display = 'none';
       sumCodeRow.style.display = 'none';
       sumTotal.textContent = rupiah(afterDiscount);
-      sumNote.textContent = @if ($kpkEligible ?? false) (kpkAllowed()) @else false @endif
+      sumNote.textContent = kpkAllowed()
         ? 'Pembayaran lewat KPK — ditanggung Yayasan Rabbani dan dipotong dari gaji. Tunjukkan QR code pada halaman pesanan untuk verifikasi petugas.'
         : 'Bayar tunai di resepsionis. Tunjukkan QR code pada halaman pesanan untuk verifikasi di tempat.';
     } else {      sumCodeRow.style.display = 'none';
@@ -2102,8 +2074,6 @@
           update();
           return;
         }
-
-        @if ($kpkEligible ?? false)
         // NIK karyawan (KPK): tidak memberi potongan, tapi mengaktifkan
         // metode pembayaran KPK dan mengunci metode lain.
         if (res.data.kind === 'kpk') {
@@ -2146,7 +2116,6 @@
           update();
           return;
         }
-        @endif
 
         // Kode referral: tidak memberi potongan, tapi tetap disimpan
         // supaya voucher untuk pengajak dikirim setelah lunas.

@@ -82,13 +82,6 @@ class CheckoutController extends Controller
             // Kode voucher yang dibawa dari halaman voucher member
             // (tombol "Pakai sekarang") supaya otomatis terisi & diterapkan.
             'prefillVoucher' => (string) $request->query('voucher', ''),
-
-            // Blok KPK hanya dirender untuk member yang memang pernah
-            // terhubung ke NIK karyawan. Member biasa tidak boleh tahu
-            // mekanisme ini ada, termasuk lewat view-source.
-            'kpkEligible' => $request->user()
-                ? \App\Models\EmployeeLink::where('user_id', $request->user()->id)->exists()
-                : false,
             'plansJson' => $plans->map(fn ($p) => [
                 'code' => $p->code,
                 'name' => $p->name,
@@ -191,24 +184,23 @@ class CheckoutController extends Controller
         // 0. NIK karyawan? Dicek lebih dulu karena bentuknya khas (Y + angka)
         //    dan tidak mungkin bentrok dengan kode voucher/referral.
         //
-        //    Fitur KPK hanya untuk member yang memang pernah terhubung ke NIK
-        //    karyawan. Member biasa yang mengetik NIK tidak diberi tahu apa pun
-        //    tentang mekanisme ini — pesannya disamakan dengan kode tidak valid.
+        //    Siapa pun yang mengetik NIK VALID boleh lanjut — termasuk karyawan
+        //    yang baru pertama kali daftar dan belum punya relasi. NIK yang
+        //    tidak valid tetap dijawab "Kode tidak ditemukan" supaya tidak
+        //    membocorkan bahwa sistem mengenali format NIK.
         if ($employees->looksLikeNik($data['code'])) {
-            $isEligible = $user
-                && \App\Models\EmployeeLink::where('user_id', $user->id)->exists();
-
-            if (! $isEligible) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.',
-                ], 422);
-            }
-
             $auth = $employees->authorize($data['code'], $user);
 
             if (! $auth['ok']) {
-                return response()->json(['ok' => false, 'message' => $auth['message']], 422);
+                // NIK tidak ada di HR / kontrak tidak aktif: samakan dengan
+                // pesan kode tidak valid supaya tidak membocorkan mekanisme.
+                $lookup = $employees->lookup($data['code']);
+
+                $message = $lookup['ok']
+                    ? $auth['message']
+                    : 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.';
+
+                return response()->json(['ok' => false, 'message' => $message], 422);
             }
 
             $employee = $auth['employee'];
@@ -479,21 +471,19 @@ class CheckoutController extends Controller
 
             if ($employees->looksLikeNik($data['voucher_code'])) {
                 // ---- KPK: NIK karyawan ----
-                // Hanya untuk member yang pernah terhubung ke NIK karyawan.
-                // Selain itu pesannya disamakan dengan kode tidak valid.
-                $isEligible = $user
-                    && \App\Models\EmployeeLink::where('user_id', $user->id)->exists();
-
-                if (! $isEligible) {
-                    throw ValidationException::withMessages([
-                        'voucher_code' => 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.',
-                    ]);
-                }
-
+                // Siapa pun yang mengetik NIK VALID boleh lanjut, termasuk
+                // karyawan baru yang belum punya relasi. NIK tidak valid
+                // dijawab sama seperti kode voucher salah.
                 $auth = $employees->authorize($data['voucher_code'], $user);
 
                 if (! $auth['ok']) {
-                    throw ValidationException::withMessages(['voucher_code' => $auth['message']]);
+                    $lookup = $employees->lookup($data['voucher_code']);
+
+                    throw ValidationException::withMessages([
+                        'voucher_code' => $lookup['ok']
+                            ? $auth['message']
+                            : 'Kode tidak ditemukan. Periksa kembali kode voucher atau referral kamu.',
+                    ]);
                 }
 
                 // KPK hanya untuk paket 1 bulan dan tidak boleh digabung
