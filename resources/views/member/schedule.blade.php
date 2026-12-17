@@ -130,18 +130,14 @@
   .cal-day-num { line-height: 1.1; }
   .cal-day-char {
     position: absolute;
-    left: 50%; bottom: 1px;
+    left: 50%; bottom: 2px;
     transform: translateX(-50%);
-    width: 54%;
-    max-width: 30px;
-    display: flex; justify-content: center;
+    width: 26%;
     pointer-events: none;
   }
-  .cal-day-char .cal-mini {
-    display: block; width: 100%; line-height: 0;
-  }
+  .cal-day-char .cal-mini,
   .cal-day-char .cal-mini-img {
-    width: 100%; height: auto; display: block;
+    display: block; width: 100%; height: auto;
   }
   .cal-day--allowed .cal-day-char { opacity: 1; }
   .cal-day--blocked .cal-day-char { opacity: .35; filter: grayscale(.6); }
@@ -198,7 +194,7 @@
     .cal-hero-figure img { width: 92px; height: auto; }
     .cal-day { min-height: 40px; font-size: .78rem; border-radius: 10px; padding: 4px 2px 2px; }
     .cal-day--today::after { display: none; }
-    .cal-day-char { width: 58%; max-width: 26px; }
+    .cal-day-char { width: 30%; }
     .cal-grid { gap: 4px; }
   }
 </style>
