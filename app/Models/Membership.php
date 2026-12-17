@@ -49,9 +49,58 @@ class Membership extends Model
         return max(0, (int) now()->startOfDay()->diffInDays($this->ends_at->startOfDay(), false));
     }
 
+    /**
+     * Membership dianggap aktif hanya kalau statusnya active DAN hari ini
+     * berada di antara starts_at dan ends_at. Tanpa cek starts_at,
+     * membership yang baru akan mulai (mis. perpanjangan ke depan) salah
+     * dianggap aktif.
+     */
     public function getIsActiveAttribute(): bool
     {
-        return $this->status === 'active' && $this->ends_at->isFuture();
+        $today = now('Asia/Jakarta')->startOfDay();
+
+        return $this->status === 'active'
+            && $this->starts_at->lte($today)
+            && $this->ends_at->gte($today);
+    }
+
+    /**
+     * Label status untuk tampilan (Bahasa Indonesia, konsisten).
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        $today = now('Asia/Jakarta')->startOfDay();
+
+        if ($this->is_active) {
+            return 'Aktif';
+        }
+
+        if ($this->status === 'cancelled') {
+            return 'Dibatalkan';
+        }
+
+        if ($this->status === 'pending') {
+            return 'Menunggu';
+        }
+
+        if ($this->status === 'expired') {
+            return 'Kadaluwarsa';
+        }
+
+        if ($this->status === 'active') {
+            if ($this->ends_at->lt($today)) {
+                return 'Kadaluwarsa';
+            }
+
+            if ($this->starts_at->gt($today)) {
+                return 'Akan datang';
+            }
+        }
+
+        return match ($this->status) {
+            'active' => 'Aktif',
+            default => ucfirst((string) $this->status),
+        };
     }
 
     /**
