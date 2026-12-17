@@ -1377,6 +1377,7 @@
         <label class="co-voucher-label" for="voucherInput">Punya kode voucher atau referral?</label>
         <div class="co-voucher-row">
           <input type="text" id="voucherInput" name="voucher_code" placeholder="MASUKKAN DI SINI"
+                 value="{{ old('voucher_code', $prefillVoucher ?? '') }}"
                  autocomplete="off" spellcheck="false" maxlength="60">
           <button type="button" id="voucherApply">Pakai</button>
         </div>
@@ -2156,14 +2157,19 @@
     if (e.key === 'Enter') { e.preventDefault(); applyVoucher(); }
   });
 
-  // Voucher yang dibawa dari halaman voucher member (tombol "Pakai sekarang"):
-  // isi otomatis lalu terapkan, supaya member tidak perlu mengetik ulang.
+  // Kode voucher yang perlu diterapkan otomatis:
+  //  - dari tombol "Pakai sekarang" di halaman voucher member
+  //  - dari old input setelah validasi gagal (mis. password belum diisi),
+  //    supaya member tidak perlu mengetik ulang kodenya
   (function () {
     var prefill = @json($prefillVoucher ?? '');
+    var oldCode = @json(old('voucher_code', ''));
 
-    if (!prefill || !voucherInput) return;
+    var code = (oldCode || prefill || '').trim();
 
-    voucherInput.value = prefill;
+    if (!code || !voucherInput) return;
+
+    voucherInput.value = code;
 
     // Tunggu sampai plan terpilih supaya perhitungan potongan benar.
     setTimeout(function () { applyVoucher(); }, 300);
