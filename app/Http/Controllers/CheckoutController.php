@@ -430,7 +430,9 @@ class CheckoutController extends Controller
 
             if (! empty($data['voucher_code'])) {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'Paket Personal Trainer tidak bisa digabung dengan voucher, referral, atau KPK. Hapus kode dulu atau batalkan paket PT.',
+                    'pt_plan' => 'KPK tidak bisa digabung dengan paket Personal Trainer. '
+                        .'Selesaikan dulu checkout membership dengan KPK, lalu tambahkan paket PT '
+                        .'di pesanan terpisah lewat menu Personal Trainer di area member.',
                 ]);
             }
 

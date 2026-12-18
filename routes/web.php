@@ -58,6 +58,8 @@ Route::middleware('auth')->prefix('member')->name('member.')->group(function () 
     Route::get('jadwal', [\App\Http\Controllers\Member\ScheduleController::class, 'index'])->name('schedule');
 
 Route::get('personal-trainer', [\App\Http\Controllers\Member\PersonalTrainerController::class, 'index'])->name('pt');
+Route::get('personal-trainer/beli', [\App\Http\Controllers\Member\PtCheckoutController::class, 'index'])->name('pt.checkout');
+Route::post('personal-trainer/beli', [\App\Http\Controllers\Member\PtCheckoutController::class, 'store'])->name('pt.checkout.store');
 
     Route::get('kartu', [\App\Http\Controllers\Member\CardController::class, 'index'])->name('card');
     Route::get('kartu/download', [\App\Http\Controllers\Member\CardController::class, 'download'])->name('card.download');

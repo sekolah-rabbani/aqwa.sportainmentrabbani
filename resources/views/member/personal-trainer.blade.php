@@ -362,12 +362,12 @@
       </div>
 
       <div style="margin-top:14px">
-        <a class="mb-btn mb-btn-yellow" href="{{ route('checkout.index') }}">Beli paket PT</a>
+        <a class="mb-btn mb-btn-yellow" href="{{ route('member.pt.checkout') }}">Beli paket PT</a>
       </div>
 
       <p style="margin:12px 0 0;font-size:.76rem;line-height:1.6;color:var(--mut)">
-        Paket PT dibeli bersama paket membership. Paket PT tidak bisa digabung
-        dengan voucher, referral, atau KPK.
+        Paket PT dibeli di pesanan terpisah dari membership. Paket PT tidak bisa
+        digabung dengan voucher, referral, atau KPK.
       </p>
     </div>
   @endif

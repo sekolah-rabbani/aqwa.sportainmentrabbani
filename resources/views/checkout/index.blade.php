@@ -161,6 +161,36 @@
     background: rgba(253,207,10,.1);
   }
 
+  /* KPK aktif: paket PT dikunci, tampilkan penjelasan. */
+  .co-pt-kpk-notice {
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 12px 13px; border-radius: 12px;
+    background: #f4f0fd;
+    border: 1px solid rgba(91,63,168,.24);
+    margin-bottom: 14px;
+  }
+  .co-pt-kpk-icon {
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: rgba(91,63,168,.14); color: #5b3fa8;
+  }
+  .co-pt-kpk-body { min-width: 0; }
+  .co-pt-kpk-body strong {
+    display: block; font-size: .84rem; color: #4a2f8f; margin-bottom: 3px;
+  }
+  .co-pt-kpk-body p {
+    margin: 0; font-size: .76rem; line-height: 1.6; color: #6b5a9e;
+  }
+  .co-pt-kpk-link {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 8px;
+    font-size: .76rem; font-weight: 700;
+    color: #4a2f8f; text-decoration: underline;
+  }
+  .co-pt-kpk-link:hover { color: #2f1c66; }
+  .co-pt-card.is-kpk-locked .co-pt-ask,
+  .co-pt-card.is-kpk-locked .co-pt-picker { display: none !important; }
+
   @media (max-width: 480px) {
     .co-plan-body { padding: 13px 14px; gap: 11px; }
     .co-plan-name { font-size: .9rem; }
@@ -823,8 +853,33 @@
 
       {{-- 1b. PERSONAL TRAINER (opsional) --}}
       @if ($ptPlans->count())
-        <div class="co-card co-pt-card">
+        <div class="co-card co-pt-card" id="coPtCard">
           <p class="co-step-label"><span class="co-step-num">+</span> Personal Trainer</p>
+
+          {{-- KPK tidak bisa digabung dengan PT: tampilkan penjelasan. --}}
+          <div class="co-pt-kpk-notice" id="coPtKpkNotice" hidden>
+            <div class="co-pt-kpk-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/>
+              </svg>
+            </div>
+            <div class="co-pt-kpk-body">
+              <strong>KPK tidak bisa digabung dengan paket PT</strong>
+              <p>
+                Selesaikan dulu checkout membership dengan KPK. Setelah itu
+                tambahkan paket Personal Trainer di <strong>pesanan terpisah</strong>
+                lewat menu Personal Trainer di area member.
+              </p>
+              @auth
+                <a class="co-pt-kpk-link" href="{{ route('member.pt.checkout') }}">
+                  Beli paket PT terpisah
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
+                  </svg>
+                </a>
+              @endauth
+            </div>
+          </div>
 
           <div class="co-pt-ask" id="coPtAsk">
             <p class="co-pt-question">Butuh pendampingan Personal Trainer (PT)?</p>
@@ -1715,7 +1770,48 @@
   function kpkAllowed() {
     if (!appliedKpk) return false;
     var plan = currentPlan();
-    return !!(plan && !plan.is_visit && Number(plan.months) === 1);
+    if (!plan || plan.is_visit || Number(plan.months) !== 1) return false;
+
+    // KPK tidak bisa digabung dengan paket Personal Trainer.
+    if (currentPtPlan()) return false;
+
+    return true;
+  }
+
+  /**
+   * Kunci kartu PT saat KPK aktif, dan jelaskan kenapa.
+   *
+   * KPK hanya menanggung membership 1 bulan. Paket PT harus dibeli
+   * di pesanan terpisah supaya tidak tercampur dengan tagihan KPK.
+   */
+  function syncPtKpkLock() {
+    var card = document.getElementById('coPtCard');
+    var notice = document.getElementById('coPtKpkNotice');
+    var ask = document.getElementById('coPtAsk');
+    var picker = document.getElementById('coPtPicker');
+
+    if (!card) return;
+
+    // KPK "aktif" = NIK valid + paket 1 bulan (tanpa melihat pilihan PT).
+    var plan = currentPlan();
+    var kpkActive = !!appliedKpk && plan && !plan.is_visit && Number(plan.months) === 1;
+
+    card.classList.toggle('is-kpk-locked', kpkActive);
+
+    if (notice) notice.hidden = !kpkActive;
+
+    if (kpkActive) {
+      // Bersihkan pilihan PT supaya tidak ikut terkirim.
+      Array.prototype.forEach.call(form.querySelectorAll('input[name="pt_plan"]'), function (el) {
+        el.checked = false;
+      });
+
+      if (ask) ask.hidden = true;
+      if (picker) picker.hidden = true;
+    } else if (picker && picker.hidden) {
+      // KPK tidak aktif dan user belum memilih PT: tampilkan pertanyaan lagi.
+      if (ask) ask.hidden = false;
+    }
   }
 
   /**
@@ -1798,6 +1894,7 @@
     }
 
     syncKpkRelation();
+    syncPtKpkLock();
   }
   var csrf = document.querySelector('meta[name="csrf-token"]')?.content
     || form.querySelector('input[name="_token"]')?.value;
@@ -2298,8 +2395,21 @@
           voucherApplied.hidden = false;
           showVoucherMsg(res.data.message || 'NIK karyawan aktif.', true);
 
+          // KPK tidak bisa digabung dengan paket PT: bersihkan pilihan PT.
+          var ptChecked = form.querySelector('input[name="pt_plan"]:checked');
+          var ptDropped = false;
+
+          if (ptChecked) {
+            Array.prototype.forEach.call(form.querySelectorAll('input[name="pt_plan"]'), function (el) {
+              el.checked = false;
+            });
+            ptDropped = true;
+          }
+
           // Kalau paketnya bukan 1 Bulan, pindahkan otomatis ke paket 1 Bulan
           // supaya user langsung bisa memakai KPK.
+          var movedToMonthly = null;
+
           if (!res.data.monthly_plan) {
             var monthly = plans.find(function (p) {
               return !p.is_visit && Number(p.months) === 1;
@@ -2308,14 +2418,24 @@
             if (monthly) {
               var radio = form.querySelector('input[name="plan"][value="' + monthly.code + '"]');
               if (radio) radio.checked = true;
-
-              showVoucherMsg(
-                'NIK karyawan aktif. Paket otomatis dipindah ke ' + monthly.name
-                + ' karena KPK hanya berlaku untuk paket 1 Bulan.',
-                true
-              );
+              movedToMonthly = monthly;
             }
           }
+
+          // Susun satu pesan gabungan supaya tidak saling menimpa.
+          var parts = ['NIK karyawan aktif.'];
+
+          if (movedToMonthly) {
+            parts.push('Paket otomatis dipindah ke ' + movedToMonthly.name
+              + ' karena KPK hanya berlaku untuk paket 1 Bulan.');
+          }
+
+          if (ptDropped) {
+            parts.push('Paket Personal Trainer dibatalkan karena KPK tidak bisa digabung dengan PT. '
+              + 'Selesaikan checkout KPK dulu, lalu tambahkan paket PT di pesanan terpisah.');
+          }
+
+          showVoucherMsg(parts.join(' '), true);
 
           syncKpk();
           update();
@@ -2385,7 +2505,14 @@
       syncKpk();
       update();
     }
-    if (e.target.name === 'pt_plan') update();
+    if (e.target.name === 'pt_plan') {
+      // Pilih PT membatalkan KPK (tidak boleh digabung).
+      if (appliedKpk) {
+        appliedKpk = null;
+        syncKpk();
+      }
+      update();
+    }
     if (e.target.name === 'payment_type' || e.target.name === 'method') update();
     if (e.target.name === 'gender') update();
     if (e.target === createAccount) {
@@ -2442,7 +2569,6 @@
       picker.hidden = false;
     }
   })();
-
   /* validasi: metode instan wajib pilih channel */
   form.addEventListener('submit', function (e) {
     // syarat & ketentuan wajib dicentang
