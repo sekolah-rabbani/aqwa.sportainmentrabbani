@@ -96,6 +96,71 @@
   }
   .co-plan input:checked + .co-plan-body .co-plan-strike { color: var(--mut); }
 
+  /* ---------- Personal Trainer ---------- */
+  .co-pt-card { border-left: 3px solid var(--yellow); }
+  .co-pt-question { margin: 0 0 4px; font-size: .95rem; font-weight: 700; }
+  .co-pt-sub { margin: 0 0 14px; font-size: .82rem; line-height: 1.55; color: var(--mut); }
+  .co-pt-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+  .co-pt-btn {
+    padding: 11px 18px; border-radius: 11px; border: 0;
+    font-family: inherit; font-size: .84rem; font-weight: 700;
+    cursor: pointer; transition: all .22s var(--ease);
+  }
+  .co-pt-btn-yes { color: var(--navy); background: var(--yellow); }
+  .co-pt-btn-yes:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(253,207,10,.35); }
+  .co-pt-btn-no {
+    color: var(--body); background: var(--paper);
+    box-shadow: inset 0 0 0 1px rgba(10,10,10,.12);
+  }
+  .co-pt-btn-no:hover { background: #fff; }
+
+  .co-pt-picker { margin-top: 4px; }
+  .co-pt-picker-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .co-pt-picker-title { margin: 0; font-size: .86rem; font-weight: 700; }
+  .co-pt-cancel {
+    padding: 0; border: 0; background: none;
+    font-family: inherit; font-size: .78rem; font-weight: 700;
+    color: var(--mut); text-decoration: underline; cursor: pointer;
+  }
+  .co-pt-cancel:hover { color: var(--red); }
+
+  .co-pt-plans { display: flex; flex-direction: column; gap: 9px; }
+  .co-pt-plan { position: relative; display: block; }
+  .co-pt-plan input { position: absolute; opacity: 0; pointer-events: none; }
+  .co-pt-plan-body {
+    display: flex; align-items: center; gap: 13px;
+    padding: 13px 16px; border-radius: 13px;
+    background: var(--paper); box-shadow: inset 0 0 0 1px rgba(10,10,10,.09);
+    cursor: pointer; transition: all .25s var(--ease);
+  }
+  .co-pt-plan-radio {
+    flex: 0 0 auto; width: 17px; height: 17px; border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px rgba(10,10,10,.25);
+    transition: all .22s var(--ease);
+  }
+  .co-pt-plan-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .co-pt-plan-name { font-size: .9rem; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .co-pt-plan-meta { font-size: .74rem; color: var(--mut); }
+  .co-pt-plan-price {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+    flex: 0 0 auto;
+  }
+  .co-pt-plan-per { font-size: .68rem; color: var(--mut); font-variant-numeric: tabular-nums; }
+  .co-pt-plan input:checked + .co-pt-plan-body {
+    background: #fff; box-shadow: inset 0 0 0 2px var(--navy), 0 8px 22px rgba(17,16,48,.1);
+  }
+  .co-pt-plan input:checked + .co-pt-plan-body .co-pt-plan-radio {
+    box-shadow: inset 0 0 0 5px var(--navy); background: var(--yellow);
+  }
+  .co-pt-note {
+    margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+    font-size: .74rem; line-height: 1.6; color: var(--mut);
+    background: rgba(253,207,10,.1);
+  }
+
   @media (max-width: 480px) {
     .co-plan-body { padding: 13px 14px; gap: 11px; }
     .co-plan-name { font-size: .9rem; }
@@ -756,10 +821,75 @@
         </div>
       </div>
 
+      {{-- 1b. PERSONAL TRAINER (opsional) --}}
+      @if ($ptPlans->count())
+        <div class="co-card co-pt-card">
+          <p class="co-step-label"><span class="co-step-num">+</span> Personal Trainer</p>
+
+          <div class="co-pt-ask" id="coPtAsk">
+            <p class="co-pt-question">Butuh pendampingan Personal Trainer (PT)?</p>
+            <p class="co-pt-sub">Dapatkan program latihan khusus sesuai targetmu.</p>
+
+            <div class="co-pt-actions">
+              <button type="button" class="co-pt-btn co-pt-btn-yes" id="coPtYes">Ya, Pilih Paket PT</button>
+              <button type="button" class="co-pt-btn co-pt-btn-no" id="coPtNo">Nanti Saja</button>
+            </div>
+          </div>
+
+          <div class="co-pt-picker" id="coPtPicker" hidden>
+            <div class="co-pt-picker-head">
+              <p class="co-pt-picker-title">Pilih paket Personal Trainer</p>
+              <button type="button" class="co-pt-cancel" id="coPtCancel">Batalkan</button>
+            </div>
+
+            <div class="co-pt-plans">
+              @foreach ($ptPlans as $pt)
+                <label class="co-pt-plan">
+                  <input type="radio" name="pt_plan" value="{{ $pt->code }}"
+                         @checked(old('pt_plan') === $pt->code)>
+                  <span class="co-pt-plan-body">
+                    <span class="co-pt-plan-radio" aria-hidden="true"></span>
+                    <span class="co-pt-plan-main">
+                      <span class="co-pt-plan-name">
+                        {{ $pt->name }}
+                        @if ($pt->is_popular)
+                          <span class="co-plan-popular">Populer</span>
+                        @endif
+                      </span>
+                      <span class="co-pt-plan-meta">
+                        {{ $pt->session_count }} sesi &middot; 1 sesi = {{ $pt->session_duration_minutes }} menit
+                      </span>
+                      <span class="co-pt-plan-meta">
+                        Maks. {{ $pt->validity_months }} bulan masa berlaku
+                      </span>
+                    </span>
+                    <span class="co-pt-plan-price">
+                      @if ($pt->is_promo_active)
+                        <span class="co-plan-was">
+                          <span class="co-plan-strike">Rp{{ number_format($pt->normal_price, 0, ',', '.') }}</span>
+                          <span class="co-plan-save">−{{ $pt->discount_percent }}%</span>
+                        </span>
+                      @endif
+                      <span class="co-plan-now">Rp{{ number_format($pt->effective_price, 0, ',', '.') }}</span>
+                      <span class="co-pt-plan-per">Rp{{ number_format($pt->price_per_session, 0, ',', '.') }}/sesi</span>
+                    </span>
+                  </span>
+                </label>
+              @endforeach
+            </div>
+
+            <p class="co-pt-note">
+              Paket PT tidak bisa digabung dengan voucher, referral, atau KPK.
+              Setelah pembayaran diverifikasi, admin akan meng-assign Personal Trainer
+              sesuai gender kamu. Koordinasi jadwal sesi dilakukan langsung dengan PT.
+            </p>
+          </div>
+        </div>
+      @endif
+
       {{-- 2. AKUN + PROFIL --}}
       <div class="co-card">
         <p class="co-step-label"><span class="co-step-num">2</span> Akun member</p>
-
         @auth
           <div class="co-account">
             <p style="margin:0;font-size:.9rem;line-height:1.6;color:var(--body);">
@@ -1367,6 +1497,9 @@
         <div class="co-sum-row co-sum-row--discount" id="sumDiscountRow" style="display:none;">
           <dt>Potongan voucher</dt><dd id="sumDiscount">—</dd>
         </div>
+        <div class="co-sum-row" id="sumPtRow" style="display:none;">
+          <dt>Personal Trainer</dt><dd id="sumPt">—</dd>
+        </div>
         <div class="co-sum-row" id="sumFeeRow" style="display:none;">
           <dt>Biaya admin</dt><dd id="sumFee">—</dd>
         </div>
@@ -1443,6 +1576,7 @@
   if (!form) return;
 
   var plans = @json($plansJson);
+  var ptPlans = @json($ptPlansJson ?? []);
   var feeBorneByMerchant = @json($feeBorneByMerchant);
   var fees = @json(config('aqwa.tripay.fees'));
   var authGender = @json(auth()->user()?->gender);
@@ -1539,6 +1673,8 @@
   var sumPrice = document.getElementById('sumPrice');
   var sumDiscountRow = document.getElementById('sumDiscountRow');
   var sumDiscount = document.getElementById('sumDiscount');
+  var sumPtRow = document.getElementById('sumPtRow');
+  var sumPt = document.getElementById('sumPt');
   var sumFeeRow = document.getElementById('sumFeeRow');
   var sumFee = document.getElementById('sumFee');
   var sumCodeRow = document.getElementById('sumCodeRow');
@@ -1671,6 +1807,15 @@
   function currentPlan() {
     var checked = form.querySelector('input[name="plan"]:checked');
     return plans.find(function (p) { return p.code === (checked && checked.value); }) || plans[0];
+  }
+
+  /**
+   * Paket Personal Trainer yang sedang dipilih (null kalau tidak ada).
+   */
+  function currentPtPlan() {
+    var checked = form.querySelector('input[name="pt_plan"]:checked');
+    if (!checked) return null;
+    return ptPlans.find(function (p) { return p.code === checked.value; }) || null;
   }
 
   function currentType() {
@@ -1880,9 +2025,11 @@
     var plan = currentPlan();
     var type = currentType();
     var discount = appliedVoucher ? appliedVoucher.discount : 0;
-    var afterDiscount = Math.max(0, plan.price - discount);
+    var ptPlan = currentPtPlan();
+    var ptAmount = ptPlan ? ptPlan.price : 0;
+    var afterDiscount = Math.max(0, plan.price - discount) + ptAmount;
 
-    sumPlan.textContent = plan.name;
+    sumPlan.textContent = ptPlan ? plan.name + ' + ' + ptPlan.name : plan.name;
     sumPrice.textContent = rupiah(plan.price);
 
     // tanggal kunjungan hanya untuk paket visit (ditentukan sistem, tidak bisa dipilih)
@@ -2046,6 +2193,13 @@
       sumDiscount.textContent = '− ' + rupiah(discount);
     } else {
       sumDiscountRow.style.display = 'none';
+    }
+
+    if (ptPlan) {
+      sumPtRow.style.display = '';
+      sumPt.textContent = rupiah(ptAmount);
+    } else {
+      sumPtRow.style.display = 'none';
     }
 
     if (type === 'manual' || type === 'qris_static') {
@@ -2231,6 +2385,7 @@
       syncKpk();
       update();
     }
+    if (e.target.name === 'pt_plan') update();
     if (e.target.name === 'payment_type' || e.target.name === 'method') update();
     if (e.target.name === 'gender') update();
     if (e.target === createAccount) {
@@ -2241,6 +2396,52 @@
       }
     }
   });
+
+  /* ---------- Personal Trainer: tanya dulu, baru tampilkan paket ---------- */
+  (function () {
+    var ask = document.getElementById('coPtAsk');
+    var picker = document.getElementById('coPtPicker');
+    var btnYes = document.getElementById('coPtYes');
+    var btnNo = document.getElementById('coPtNo');
+    var btnCancel = document.getElementById('coPtCancel');
+
+    if (!ask || !picker) return;
+
+    function showPicker() {
+      ask.hidden = true;
+      picker.hidden = false;
+
+      // Pilih paket pertama kalau belum ada yang dipilih.
+      if (!form.querySelector('input[name="pt_plan"]:checked')) {
+        var first = form.querySelector('input[name="pt_plan"]');
+        if (first) first.checked = true;
+      }
+
+      update();
+    }
+
+    function hidePicker() {
+      picker.hidden = true;
+      ask.hidden = false;
+
+      // Hapus pilihan PT supaya tidak ikut terkirim.
+      Array.prototype.forEach.call(form.querySelectorAll('input[name="pt_plan"]'), function (el) {
+        el.checked = false;
+      });
+
+      update();
+    }
+
+    if (btnYes) btnYes.addEventListener('click', showPicker);
+    if (btnNo) btnNo.addEventListener('click', hidePicker);
+    if (btnCancel) btnCancel.addEventListener('click', hidePicker);
+
+    // Kalau ada error validasi dan PT sudah dipilih, buka picker lagi.
+    if (form.querySelector('input[name="pt_plan"]:checked')) {
+      ask.hidden = true;
+      picker.hidden = false;
+    }
+  })();
 
   /* validasi: metode instan wajib pilih channel */
   form.addEventListener('submit', function (e) {

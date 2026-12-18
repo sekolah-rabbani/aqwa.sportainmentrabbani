@@ -28,6 +28,13 @@ class AppServiceProvider extends ServiceProvider
             $view->with('navHasKpk', $user
                 ? \App\Models\EmployeeLink::where('user_id', $user->id)->exists()
                 : false);
+
+            // Paket PT yang sudah dibayar tapi belum di-assign ke trainer.
+            $view->with('navPtPending', $user
+                ? \App\Models\PtPackage::where('user_id', $user->id)
+                    ->where('status', \App\Models\PtPackage::STATUS_PENDING)
+                    ->exists()
+                : false);
         });
     }
 }

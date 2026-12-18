@@ -57,6 +57,8 @@ Route::middleware('auth')->prefix('member')->name('member.')->group(function () 
     // Kalender jadwal latihan (ganjil/genap sesuai gender)
     Route::get('jadwal', [\App\Http\Controllers\Member\ScheduleController::class, 'index'])->name('schedule');
 
+Route::get('personal-trainer', [\App\Http\Controllers\Member\PersonalTrainerController::class, 'index'])->name('pt');
+
     Route::get('kartu', [\App\Http\Controllers\Member\CardController::class, 'index'])->name('card');
     Route::get('kartu/download', [\App\Http\Controllers\Member\CardController::class, 'download'])->name('card.download');
     Route::get('kartu/download-belakang', [\App\Http\Controllers\Member\CardController::class, 'downloadBack'])->name('card.downloadBack');

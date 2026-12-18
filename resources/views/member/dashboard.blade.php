@@ -225,6 +225,53 @@
   </div>
 
   <div>
+    {{-- PERSONAL TRAINER --}}
+    @if ($pt)
+      <div class="mb-card">
+        <div class="mb-card-head">
+          <h3>Personal Trainer</h3>
+          <a href="{{ route('member.pt') }}" style="font-size:.72rem;font-weight:700;color:var(--navy);text-decoration:underline">Detail</a>
+        </div>
+
+        <div class="mb-rows">
+          <div class="mb-row">
+            <span>PT kamu</span>
+            <strong>{{ $pt['trainer']?->name ?? 'Menunggu penugasan' }}</strong>
+          </div>
+          <div class="mb-row">
+            <span>Sisa sesi</span>
+            <strong style="color:var(--green)">{{ $pt['remaining'] }} / {{ $pt['total'] }}</strong>
+          </div>
+          <div class="mb-row">
+            <span>Berlaku sampai</span>
+            <strong>{{ $pt['expires_at']?->translatedFormat('d M Y') }}</strong>
+          </div>
+          @if ($pt['next_session'])
+            <div class="mb-row">
+              <span>Sesi berikutnya</span>
+              <strong>
+                {{ $pt['next_session']->session_date?->translatedFormat('d M') }}
+                &middot; {{ $pt['next_session']->time_range_label }}
+              </strong>
+            </div>
+          @else
+            <div class="mb-row">
+              <span>Sesi berikutnya</span>
+              <strong style="color:var(--mut)">Belum dijadwalkan</strong>
+            </div>
+          @endif
+        </div>
+
+        @if ($pt['trainer']?->whatsapp)
+          <div style="margin-top:12px">
+            <a class="mb-btn mb-btn-yellow mb-btn-sm" href="{{ $pt['trainer']->whatsapp_url }}" target="_blank" rel="noopener">
+              Chat PT
+            </a>
+          </div>
+        @endif
+      </div>
+    @endif
+
     {{-- JADWAL --}}
     <div class="mb-card">
       <div class="mb-card-head"><h3>Jadwal kamu</h3></div>

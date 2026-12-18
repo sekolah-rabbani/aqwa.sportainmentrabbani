@@ -47,6 +47,9 @@ class DashboardController extends Controller
             ->limit(3)
             ->get();
 
+        // Ringkasan Personal Trainer (kalau member punya paket PT).
+        $pt = app(\App\Services\PtService::class)->summaryFor($user);
+
         return view('member.dashboard', [
             'user' => $user,
             'membership' => $membership,
@@ -57,6 +60,7 @@ class DashboardController extends Controller
             'totalKunjungan' => $totalKunjungan,
             'riwayat' => $riwayat,
             'pesananAktif' => $pesananAktif,
+            'pt' => $pt,
             'now' => $now,
         ]);
     }

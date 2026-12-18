@@ -34,7 +34,12 @@ class CheckoutController extends Controller
 
     public function index(Request $request): View
     {
-        $plans = Plan::purchasable()->get();
+        $allPlans = Plan::purchasable()->get();
+
+        // Paket PT dipisah: hanya muncul kalau user memilih "Ya, Pilih Paket PT".
+        $plans = $allPlans->reject(fn ($p) => $p->is_pt)->values();
+        $ptPlans = $allPlans->filter(fn ($p) => $p->is_pt)->values();
+
         $selected = $plans->firstWhere('code', $request->query('plan'))
             ?? $plans->firstWhere('is_popular')
             ?? $plans->first();
@@ -66,6 +71,7 @@ class CheckoutController extends Controller
 
         return view('checkout.index', [
             'plans' => $plans,
+            'ptPlans' => $ptPlans,
             'selected' => $selected,
             'channels' => $channels,
             'groupedChannels' => $grouped,
@@ -93,6 +99,17 @@ class CheckoutController extends Controller
                 'price' => $p->effective_price,
                 'compare_price' => $p->normal_price,
                 'discount_percent' => $p->discount_percent,
+            ])->values(),
+            'ptPlansJson' => $ptPlans->map(fn ($p) => [
+                'code' => $p->code,
+                'name' => $p->name,
+                'sessions' => $p->session_count,
+                'validity_months' => $p->validity_months,
+                'duration_label' => $p->duration_label,
+                'price' => $p->effective_price,
+                'compare_price' => $p->normal_price,
+                'discount_percent' => $p->discount_percent,
+                'price_per_session' => $p->price_per_session,
             ])->values(),
             'operatingHoursJson' => $this->operatingHoursByDay(),
             'gymClosuresJson' => $this->gymClosuresForJs(),
@@ -330,6 +347,7 @@ class CheckoutController extends Controller
 
         $data = $request->validate([
             'plan' => ['required', 'exists:aq_mst_plans,code'],
+            'pt_plan' => ['nullable', 'exists:aq_mst_plans,code'],
             'payment_type' => ['required', 'in:tripay,manual,qris_static,cash'],
             'payment_method_code' => ['nullable', 'string', 'max:40'],
             'method' => ['nullable', 'string', 'max:40'],
@@ -381,6 +399,48 @@ class CheckoutController extends Controller
         $plan = Plan::purchasable()->where('code', $data['plan'])->firstOrFail();
         $user = $request->user();
         $isNewAccount = ! $user && $request->boolean('create_account');
+
+        /*
+        |------------------------------------------------------------------
+        | Paket Personal Trainer (opsional, ikut di order yang sama).
+        |
+        | Aturan:
+        |  - hanya untuk paket membership (bukan Per Visit)
+        |  - tidak bisa digabung dengan KPK
+        |  - tidak bisa digabung dengan voucher/referral (harga penuh)
+        |  - diblokir kalau user masih punya paket PT aktif
+        |------------------------------------------------------------------
+        */
+        $ptPlan = null;
+
+        if (! empty($data['pt_plan'])) {
+            $ptPlan = Plan::purchasable()->where('code', $data['pt_plan'])->first();
+
+            if (! $ptPlan || ! $ptPlan->is_pt) {
+                throw ValidationException::withMessages([
+                    'pt_plan' => 'Paket Personal Trainer tidak ditemukan.',
+                ]);
+            }
+
+            if ($plan->is_visit) {
+                throw ValidationException::withMessages([
+                    'pt_plan' => 'Paket Personal Trainer hanya bisa dibeli bersama paket membership, bukan Per Visit.',
+                ]);
+            }
+
+            if (! empty($data['voucher_code'])) {
+                throw ValidationException::withMessages([
+                    'voucher_code' => 'Paket Personal Trainer tidak bisa digabung dengan voucher, referral, atau KPK. Hapus kode dulu atau batalkan paket PT.',
+                ]);
+            }
+
+            // Cek paket PT aktif (hanya kalau user sudah ada).
+            if ($user && app(\App\Services\PtService::class)->hasActivePackage($user)) {
+                throw ValidationException::withMessages([
+                    'pt_plan' => 'Kamu masih punya paket Personal Trainer yang aktif. Selesaikan dulu paket tersebut sebelum membeli yang baru.',
+                ]);
+            }
+        }
 
         /*
         |------------------------------------------------------------------
@@ -557,7 +617,7 @@ class CheckoutController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($user, $plan, $data, $voucher, $discount, $referrer, $referralCode, $employee, $employeeNik, $employeeEmail) {
+        $order = DB::transaction(function () use ($user, $plan, $ptPlan, $data, $voucher, $discount, $referrer, $referralCode, $employee, $employeeNik, $employeeEmail) {
             // 'manual', 'qris_static', dan 'cash' tidak memakai payment gateway.
             $isManual = in_array($data['payment_type'], ['manual', 'qris_static'], true);
             $isCash = $data['payment_type'] === 'cash';
@@ -584,7 +644,8 @@ class CheckoutController extends Controller
                 : null;
 
             // voucher dipotong dulu, baru kode unik ditambahkan
-            $afterDiscount = max(0, $plan->effective_price - $discount);
+            $ptAmount = $ptPlan ? (int) $ptPlan->effective_price : 0;
+            $afterDiscount = max(0, $plan->effective_price - $discount) + $ptAmount;
             $code = $isManual ? $this->uniqueCode->generate() : null;
             $total = $isManual
                 ? $this->uniqueCode->totalWithCode($afterDiscount, $code)
@@ -593,11 +654,13 @@ class CheckoutController extends Controller
             $order = Order::create([
                 'user_id' => $user->id,
                 'plan_id' => $plan->id,
+                'pt_plan_id' => $ptPlan?->id,
+                'pt_amount' => $ptAmount,
                 'visit_date' => $plan->is_visit ? ($data['visit_date'] ?? null) : null,
                 'voucher_id' => $voucher?->id,
                 'voucher_code' => $voucher?->code,
                 'payment_type' => $data['payment_type'],
-                'base_amount' => $plan->effective_price,
+                'base_amount' => $plan->effective_price + $ptAmount,
                 'discount' => $discount,
                 'unique_code' => $code,
                 'amount' => $afterDiscount,
@@ -674,12 +737,20 @@ class CheckoutController extends Controller
                     'customer_name' => $user->name,
                     'customer_email' => $user->email,
                     'customer_phone' => $user->phone ?? '08000000000',
-                    'order_items' => [[
-                        'sku' => $plan->code,
-                        'name' => 'Membership '.$plan->name,
-                        'price' => $afterDiscount,
-                        'quantity' => 1,
-                    ]],
+                    'order_items' => array_values(array_filter([
+                        [
+                            'sku' => $plan->code,
+                            'name' => 'Membership '.$plan->name,
+                            'price' => max(0, $plan->effective_price - $discount),
+                            'quantity' => 1,
+                        ],
+                        $ptPlan ? [
+                            'sku' => $ptPlan->code,
+                            'name' => 'Personal Trainer '.$ptPlan->name,
+                            'price' => $ptAmount,
+                            'quantity' => 1,
+                        ] : null,
+                    ])),
                     'return_url' => route('dashboard'),
                     'expired_time' => now()->addDay()->timestamp,
                     'signature' => '',

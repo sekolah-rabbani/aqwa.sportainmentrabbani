@@ -45,6 +45,13 @@
           <span class="mb-nav-badge">!</span>
         @endif
       </a>
+      <a href="{{ route('member.pt') }}" class="{{ request()->routeIs('member.pt*') ? 'is-active' : '' }}">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/><path d="M18.5 4.5l1.5 1.5-1.5 1.5"/></svg>
+        Personal Trainer
+        @if (($navPtPending ?? false))
+          <span class="mb-nav-badge">!</span>
+        @endif
+      </a>
       <a href="{{ route('member.card') }}" class="{{ request()->routeIs('member.card*') ? 'is-active' : '' }}">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6 15h4"/></svg>
         Kartu &amp; Tiket

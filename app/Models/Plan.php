@@ -15,6 +15,9 @@ class Plan extends Model
         'type',
         'name',
         'duration_months',
+        'session_count',
+        'validity_months',
+        'session_duration_minutes',
         'price_unit',
         'price',
         'promo_price',
@@ -41,6 +44,9 @@ class Plan extends Model
             'compare_price' => 'integer',
             'promo_starts_at' => 'datetime',
             'promo_ends_at' => 'datetime',
+            'session_count' => 'integer',
+            'validity_months' => 'integer',
+            'session_duration_minutes' => 'integer',
         ];
     }
 
@@ -74,9 +80,19 @@ class Plan extends Model
         return $query->where('type', 'visit');
     }
 
+    public function scopePt(Builder $query): Builder
+    {
+        return $query->where('type', 'pt');
+    }
+
     public function getIsVisitAttribute(): bool
     {
         return $this->type === 'visit';
+    }
+
+    public function getIsPtAttribute(): bool
+    {
+        return $this->type === 'pt';
     }
 
     /**
@@ -86,6 +102,10 @@ class Plan extends Model
     {
         if ($this->is_visit) {
             return 1;
+        }
+
+        if ($this->is_pt) {
+            return max(1, (int) $this->validity_months) * 30;
         }
 
         return max(1, (int) $this->duration_months) * 30;
@@ -98,6 +118,10 @@ class Plan extends Model
     {
         if ($this->is_visit) {
             return '1 kunjungan';
+        }
+
+        if ($this->is_pt) {
+            return $this->session_count.' sesi · maks. '.$this->validity_months.' bulan';
         }
 
         return $this->duration_months.' bulan';
@@ -188,6 +212,10 @@ class Plan extends Model
             return $this->effective_price;
         }
 
+        if ($this->is_pt) {
+            return (int) round($this->effective_price / max(1, (int) $this->session_count));
+        }
+
         return (int) round($this->effective_price / max(1, $this->duration_months));
     }
 
@@ -197,5 +225,17 @@ class Plan extends Model
     public function getPriceUnitLabelAttribute(): string
     {
         return 'per '.$this->price_unit;
+    }
+
+    /**
+     * Harga per sesi untuk paket PT.
+     */
+    public function getPricePerSessionAttribute(): int
+    {
+        if (! $this->is_pt || ! $this->session_count) {
+            return $this->effective_price;
+        }
+
+        return (int) round($this->effective_price / $this->session_count);
     }
 }

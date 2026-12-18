@@ -16,6 +16,8 @@ class Order extends Model
         'reference',
         'user_id',
         'plan_id',
+        'pt_plan_id',
+        'pt_amount',
         'visit_date',
         'checkin_code',
         'voucher_id',
@@ -70,6 +72,7 @@ class Order extends Model
             'paid_amount' => 'integer',
             'paid_total' => 'integer',
             'payment_date' => 'date',
+            'pt_amount' => 'integer',
         ];
     }
 
@@ -94,6 +97,35 @@ class Order extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * Paket Personal Trainer yang ikut dibeli di order ini (opsional).
+     */
+    public function ptPlan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'pt_plan_id');
+    }
+
+    /**
+     * Paket PT yang dihasilkan dari order ini.
+     */
+    public function ptPackages(): HasMany
+    {
+        return $this->hasMany(PtPackage::class, 'order_id');
+    }
+
+    public function getHasPtAttribute(): bool
+    {
+        return (int) ($this->pt_plan_id ?? 0) > 0;
+    }
+
+    /**
+     * Order ini hanya berisi paket PT (tanpa membership).
+     */
+    public function getIsPtOnlyAttribute(): bool
+    {
+        return $this->has_pt && (bool) $this->plan?->is_pt;
     }
 
     public function voucher(): BelongsTo
