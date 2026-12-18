@@ -26,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PtService
 {
+    public function __construct(protected OperatingHoursService $hours) {}
+
     public function now(): Carbon
     {
         return Carbon::now('Asia/Jakarta');
@@ -267,6 +269,13 @@ class PtService
         $start = $this->normalizeTime($startTime) ?? '07:00';
         $end = $this->addMinutes($start, $duration);
 
+        // Jam sesi harus di dalam jam operasional gym.
+        $range = $this->hours->validateRange($date, $start, $end);
+
+        if (! $range['ok']) {
+            throw ValidationException::withMessages(['start_time' => $range['message']]);
+        }
+
         // Bentrok dengan sesi lain di hari yang sama (member atau trainer).
         $clash = PtSession::query()
             ->whereDate('session_date', $date->toDateString())
@@ -360,6 +369,13 @@ class PtService
         $start = $this->normalizeTime($startTime) ?? $session->start_time ?? '07:00';
         $end = $this->addMinutes($start, $duration);
 
+        // Jam sesi harus di dalam jam operasional gym.
+        $range = $this->hours->validateRange($date, $start, $end);
+
+        if (! $range['ok']) {
+            throw ValidationException::withMessages(['start_time' => $range['message']]);
+        }
+
         $clash = PtSession::query()
             ->whereDate('session_date', $date->toDateString())
             ->whereIn('status', [PtSession::STATUS_SCHEDULED, PtSession::STATUS_ONGOING])
@@ -395,7 +411,7 @@ class PtService
     {
         if ($session->status === PtSession::STATUS_DONE) {
             throw ValidationException::withMessages([
-                'session' => 'Sesi yang sudah selesai tidak bisa dibatalkan.',
+                'session' => 'Sesi yang sudah selesai tidak bisa dibatalkan. Gunakan "Batalkan hasil" untuk mengoreksi.',
             ]);
         }
 
@@ -405,6 +421,55 @@ class PtService
         ]);
 
         return $session->refresh();
+    }
+
+    /**
+     * Koreksi status sesi yang sudah selesai / tidak hadir.
+     *
+     * Dipakai kalau admin salah menekan tombol: sesi yang sudah ditandai
+     * selesai atau tidak hadir bisa dikembalikan ke terjadwal, dan kuota
+     * paket dihitung ulang.
+     */
+    public function reopenSession(PtSession $session, ?string $reason = null): array
+    {
+        if (! in_array($session->status, [PtSession::STATUS_DONE, PtSession::STATUS_MISSED], true)) {
+            return ['ok' => false, 'message' => 'Hanya sesi selesai atau tidak hadir yang bisa dikoreksi.'];
+        }
+
+        $package = $session->package;
+
+        if (! $package) {
+            return ['ok' => false, 'message' => 'Paket PT untuk sesi ini tidak ditemukan.'];
+        }
+
+        DB::transaction(function () use ($session, $package, $reason) {
+            $session->update([
+                'status' => PtSession::STATUS_SCHEDULED,
+                'checked_in_at' => null,
+                'checked_out_at' => null,
+                'checked_in_by' => null,
+                'checked_out_by' => null,
+                'sessions_used' => 1,
+                'note' => $reason ?? $session->note,
+            ]);
+
+            $used = (int) $package->sessions()
+                ->whereIn('status', [PtSession::STATUS_DONE, PtSession::STATUS_MISSED])
+                ->sum('sessions_used');
+
+            $package->update([
+                'used_sessions' => $used,
+                'status' => $used >= $package->total_sessions
+                    ? PtPackage::STATUS_COMPLETED
+                    : PtPackage::STATUS_ACTIVE,
+            ]);
+        });
+
+        return [
+            'ok' => true,
+            'message' => 'Sesi dikembalikan ke status terjadwal. Kuota paket sudah dihitung ulang.',
+            'session' => $session->refresh(),
+        ];
     }
 
     /* ==================================================================

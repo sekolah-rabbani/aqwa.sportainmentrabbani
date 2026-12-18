@@ -171,6 +171,43 @@ class OperatingHoursService
     }
 
     /**
+     * Apakah rentang jam berada di dalam jam operasional.
+     *
+     * @return array{ok: bool, message: ?string}
+     */
+    public function validateRange(Carbon $date, string $startTime, string $endTime): array
+    {
+        $info = $this->forDate($date);
+
+        if ($info['is_closed']) {
+            return [
+                'ok' => false,
+                'message' => 'Gym tutup pada tanggal tersebut'
+                    .($info['note'] ? ' ('.$info['note'].')' : '').'.',
+            ];
+        }
+
+        $open = $this->minutesOf($info['open']?->format('H:i'));
+        $close = $this->minutesOf($info['close']?->format('H:i'));
+        $start = $this->minutesOf($startTime);
+        $end = $this->minutesOf($endTime);
+
+        if ($open === null || $close === null || $start === null || $end === null) {
+            return ['ok' => false, 'message' => 'Jam sesi tidak valid.'];
+        }
+
+        if ($start < $open || $end > $close) {
+            return [
+                'ok' => false,
+                'message' => 'Jam sesi harus di dalam jam operasional gym ('
+                    .$info['open']->format('H:i').' – '.$info['close']->format('H:i').').',
+            ];
+        }
+
+        return ['ok' => true, 'message' => null];
+    }
+
+    /**
      * Sisa waktu hari ini dalam bentuk siap tampil, mis. "2 jam 15 menit lagi".
      */
     public function remainingLabel(?Carbon $date = null): ?string
