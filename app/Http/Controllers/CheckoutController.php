@@ -73,6 +73,9 @@ class CheckoutController extends Controller
             'plans' => $plans,
             'ptPlans' => $ptPlans,
             'selected' => $selected,
+            'hasActivePt' => $request->user()
+                ? app(\App\Services\PtService::class)->hasActivePackage($request->user())
+                : false,
             'channels' => $channels,
             'groupedChannels' => $grouped,
             'tripayReady' => $tripayReady,

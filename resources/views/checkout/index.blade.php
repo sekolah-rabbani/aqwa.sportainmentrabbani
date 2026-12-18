@@ -191,6 +191,35 @@
   .co-pt-card.is-kpk-locked .co-pt-ask,
   .co-pt-card.is-kpk-locked .co-pt-picker { display: none !important; }
 
+  /* Paket PT aktif: tidak bisa beli lagi */
+  .co-pt-active-notice {
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 12px 13px; border-radius: 12px;
+    background: #fff6e5;
+    border: 1px solid rgba(180,120,0,.22);
+  }
+  .co-pt-active-icon {
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: rgba(245,165,36,.22); color: #8a5a00;
+  }
+  .co-pt-active-body { min-width: 0; }
+  .co-pt-active-body strong {
+    display: block; font-size: .84rem; color: #7a5200; margin-bottom: 3px;
+  }
+  .co-pt-active-body p {
+    margin: 0; font-size: .76rem; line-height: 1.6; color: #8a6a2a;
+  }
+  .co-pt-active-link {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 8px;
+    font-size: .76rem; font-weight: 700;
+    color: #7a5200; text-decoration: underline;
+  }
+  .co-pt-active-link:hover { color: #5c3d00; }
+  .co-pt-card.has-active-pt .co-pt-ask,
+  .co-pt-card.has-active-pt .co-pt-picker { display: none !important; }
+
   @media (max-width: 480px) {
     .co-plan-body { padding: 13px 14px; gap: 11px; }
     .co-plan-name { font-size: .9rem; }
@@ -800,14 +829,26 @@
     </div>
   @endif
   @if ($errors->any())
-    <div class="alert alert-error">
-      <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>
-      <ul style="margin:0;padding-left:18px;">
-        @foreach ($errors->all() as $error)
-          <li>{{ $error }}</li>
-        @endforeach
-      </ul>
-    </div>
+    @php
+      // Kalau member masih punya paket PT aktif, kartu PT sudah menampilkan
+      // notice sendiri. Error PT di banner jadi mubazir dan bikin bingung.
+      $errorList = collect($errors->all());
+
+      if ($hasActivePt ?? false) {
+          $errorList = $errorList->reject(fn ($e) => str_contains(strtolower($e), 'personal trainer'));
+      }
+    @endphp
+
+    @if ($errorList->isNotEmpty())
+      <div class="alert alert-error" id="coErrorBanner">
+        <strong style="display:block;margin-bottom:6px;">Ada yang perlu diperbaiki:</strong>
+        <ul style="margin:0;padding-left:18px;">
+          @foreach ($errorList as $error)
+            <li>{{ $error }}</li>
+          @endforeach
+        </ul>
+      </div>
+    @endif
   @endif
 
   <form method="POST" action="{{ route('checkout.store') }}" class="co-grid" id="coForm" enctype="multipart/form-data">
@@ -853,7 +894,7 @@
 
       {{-- 1b. PERSONAL TRAINER (opsional) --}}
       @if ($ptPlans->count())
-        <div class="co-card co-pt-card" id="coPtCard">
+        <div class="co-card co-pt-card {{ ($hasActivePt ?? false) ? 'has-active-pt' : '' }}" id="coPtCard">
           <p class="co-step-label"><span class="co-step-num">+</span> Personal Trainer</p>
 
           {{-- KPK tidak bisa digabung dengan PT: tampilkan penjelasan. --}}
@@ -891,6 +932,30 @@
             </div>
           </div>
 
+          {{-- Paket PT aktif: tidak bisa beli lagi, jelaskan di tempat. --}}
+          @if ($hasActivePt ?? false)
+            <div class="co-pt-active-notice" id="coPtActiveNotice">
+              <div class="co-pt-active-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/>
+                </svg>
+              </div>
+              <div class="co-pt-active-body">
+                <strong>Kamu masih punya paket PT aktif</strong>
+                <p>
+                  Paket PT baru bisa dibeli setelah paket sebelumnya selesai atau kadaluwarsa.
+                  Lanjutkan checkout membership saja di bawah ini.
+                </p>
+                <a class="co-pt-active-link" href="{{ route('member.pt') }}">
+                  Lihat paket PT saya
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>
+                  </svg>
+                </a>
+              </div>
+            </div>
+          @endif
+
           <div class="co-pt-picker" id="coPtPicker" hidden>
             <div class="co-pt-picker-head">
               <p class="co-pt-picker-title">Pilih paket Personal Trainer</p>
@@ -901,7 +966,7 @@
               @foreach ($ptPlans as $pt)
                 <label class="co-pt-plan">
                   <input type="radio" name="pt_plan" value="{{ $pt->code }}"
-                         @checked(old('pt_plan') === $pt->code)>
+                         @checked(! ($hasActivePt ?? false) && old('pt_plan') === $pt->code)>
                   <span class="co-pt-plan-body">
                     <span class="co-pt-plan-radio" aria-hidden="true"></span>
                     <span class="co-pt-plan-main">
@@ -2556,7 +2621,37 @@
         el.checked = false;
       });
 
+      // Bersihkan pesan error yang berkaitan dengan PT, supaya user tidak
+      // merasa harus reload halaman setelah membatalkan paket PT.
+      clearPtErrors();
+
       update();
+    }
+
+    /**
+     * Hapus pesan validasi yang berkaitan dengan paket PT dari banner error.
+     *
+     * Kalau setelah dihapus tidak ada error lain, banner ikut disembunyikan.
+     */
+    function clearPtErrors() {
+      var banner = document.getElementById('coErrorBanner');
+      if (!banner) return;
+
+      var list = banner.querySelector('ul');
+      if (!list) return;
+
+      var keywords = ['personal trainer', 'paket pt', 'pt_plan'];
+
+      Array.prototype.slice.call(list.querySelectorAll('li')).forEach(function (li) {
+        var text = (li.textContent || '').toLowerCase();
+        var isPt = keywords.some(function (k) { return text.indexOf(k) !== -1; });
+        if (isPt) li.remove();
+      });
+
+      // Tidak ada error tersisa -> sembunyikan banner.
+      if (!list.querySelector('li')) {
+        banner.remove();
+      }
     }
 
     if (btnYes) btnYes.addEventListener('click', showPicker);
@@ -2564,7 +2659,11 @@
     if (btnCancel) btnCancel.addEventListener('click', hidePicker);
 
     // Kalau ada error validasi dan PT sudah dipilih, buka picker lagi.
-    if (form.querySelector('input[name="pt_plan"]:checked')) {
+    // Tapi jangan kalau member masih punya paket PT aktif (kartu dikunci).
+    var card = document.getElementById('coPtCard');
+    var locked = card && (card.classList.contains('has-active-pt') || card.classList.contains('is-kpk-locked'));
+
+    if (!locked && form.querySelector('input[name="pt_plan"]:checked')) {
       ask.hidden = true;
       picker.hidden = false;
     }
