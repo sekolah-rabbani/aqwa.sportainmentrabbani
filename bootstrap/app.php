@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'tripay/callback',
         ]);
+
+        // Gerbang kelengkapan data member: dipakai di grup route member.
+        $middleware->alias([
+            'member.complete' => \App\Http\Middleware\EnsureMemberProfileComplete::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

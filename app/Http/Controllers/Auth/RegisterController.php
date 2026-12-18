@@ -157,19 +157,16 @@ class RegisterController extends Controller
             return back()->with('status', 'Email kamu sudah terverifikasi.');
         }
 
-        $this->sendVerification($user);
+        $result = app(\App\Services\EmailOtpService::class)->send($user);
 
-        return back()->with('status', 'Email verifikasi sudah dikirim ulang.');
+        return back()->with($result['ok'] ? 'status' : 'error', $result['message']);
     }
 
+    /**
+     * Kirim kode OTP verifikasi email.
+     */
     private function sendVerification(User $user): void
     {
-        $url = URL::temporarySignedRoute(
-            'verification.verify',
-            now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
-        );
-
-        app(\App\Services\NotificationService::class)->verificationLink($user, $url);
+        app(\App\Services\EmailOtpService::class)->send($user);
     }
 }

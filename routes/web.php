@@ -29,7 +29,17 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/keluar', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Email verification
+// Email verification (kode OTP, bukan tautan)
+Route::middleware('auth')->group(function () {
+    Route::get('/verifikasi-email', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'show'])
+        ->name('verification.notice');
+    Route::post('/verifikasi-email/kirim', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'send'])
+        ->name('verification.otp.send');
+    Route::post('/verifikasi-email', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'verify'])
+        ->name('verification.otp.verify');
+});
+
+// Tautan lama tetap dilayani supaya email lama tidak jadi 404.
 Route::get('/verifikasi-email/{id}/{hash}', [RegisterController::class, 'verify'])
     ->middleware('signed')
     ->name('verification.verify');
@@ -46,10 +56,16 @@ Route::post('/checkout/{order:reference}/sudah-bayar', [CheckoutController::clas
 Route::post('/checkout/{order:reference}/verifikasi-cash', [CheckoutController::class, 'verifyCash'])->middleware('auth')->name('checkout.verifyCash');
 
 // Member dashboard
-Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
+Route::get('/dashboard', DashboardController::class)->middleware(['auth', 'member.complete'])->name('dashboard');
+
+// Halaman lengkapi data (harus bisa diakses walau data belum lengkap)
+Route::middleware('auth')->prefix('member')->name('member.')->group(function () {
+    Route::get('lengkapi-data', [\App\Http\Controllers\Member\CompleteProfileController::class, 'index'])->name('complete');
+    Route::post('lengkapi-data', [\App\Http\Controllers\Member\CompleteProfileController::class, 'save'])->name('complete.save');
+});
 
 // Member area
-Route::middleware('auth')->prefix('member')->name('member.')->group(function () {
+Route::middleware(['auth', 'member.complete'])->prefix('member')->name('member.')->group(function () {
     Route::get('presensi', [\App\Http\Controllers\Member\AttendanceController::class, 'index'])->name('attendance');
     Route::post('presensi/check-out', [\App\Http\Controllers\Member\AttendanceController::class, 'checkOut'])->name('attendance.checkOut');
     Route::post('presensi/scan', [\App\Http\Controllers\Member\AttendanceController::class, 'scan'])->name('attendance.scan');

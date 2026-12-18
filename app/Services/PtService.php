@@ -304,6 +304,13 @@ class PtService
     /**
      * Ubah jadwal sesi (tanggal / jam / durasi).
      */
+    /**
+     * Ubah jadwal sesi (tanggal / jam / durasi).
+     *
+     * Aturan: jadwal hanya boleh diubah paling lambat 24 jam sebelum sesi
+     * dimulai. Lewat dari itu, sesi dianggap terkunci dan harus ditandai
+     * tidak hadir (kuota hangus).
+     */
     public function rescheduleSession(
         PtSession $session,
         Carbon $date,
@@ -321,6 +328,18 @@ class PtService
         if (in_array($session->status, [PtSession::STATUS_DONE, PtSession::STATUS_CANCELLED], true)) {
             throw ValidationException::withMessages([
                 'session_date' => 'Sesi yang sudah selesai atau dibatalkan tidak bisa dijadwalkan ulang.',
+            ]);
+        }
+
+        // Batas 24 jam sebelum sesi dimulai.
+        $deadline = $this->rescheduleDeadline($session);
+
+        if ($this->now()->gte($deadline)) {
+            throw ValidationException::withMessages([
+                'session_date' => 'Jadwal sesi ini sudah terkunci. Perubahan hanya bisa dilakukan '
+                    .'paling lambat 24 jam sebelum sesi dimulai (batas: '
+                    .$deadline->translatedFormat('d M Y, H:i').' WIB). '
+                    .'Kalau member tidak hadir, tandai sesi sebagai tidak hadir.',
             ]);
         }
 
@@ -593,6 +612,36 @@ class PtService
     /* ==================================================================
      | HELPER
      | ================================================================== */
+
+    /**
+     * Batas waktu perubahan jadwal: 24 jam sebelum sesi dimulai.
+     */
+    public function rescheduleDeadline(PtSession $session): Carbon
+    {
+        $start = $session->session_date->copy()->startOfDay();
+
+        if ($session->start_time) {
+            $normalized = $this->normalizeTime($session->start_time);
+
+            if ($normalized) {
+                $start->setTimeFromTimeString($normalized.':00');
+            }
+        }
+
+        return $start->subHours(24);
+    }
+
+    /**
+     * Apakah jadwal sesi ini masih boleh diubah.
+     */
+    public function canReschedule(PtSession $session): bool
+    {
+        if (in_array($session->status, [PtSession::STATUS_DONE, PtSession::STATUS_CANCELLED], true)) {
+            return false;
+        }
+
+        return $this->now()->lt($this->rescheduleDeadline($session));
+    }
 
     public function normalizeTime(?string $time): ?string
     {
