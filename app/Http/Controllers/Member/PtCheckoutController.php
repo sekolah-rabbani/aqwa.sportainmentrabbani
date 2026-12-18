@@ -58,14 +58,29 @@ class PtCheckoutController extends Controller
             ?? $plans->first();
 
         // Metode pembayaran: tanpa KPK (KPK hanya untuk membership).
-        $methods = PaymentMethod::visible()
+        // Tetap tampilkan yang belum tersedia supaya member tahu statusnya.
+        $paymentMethods = PaymentMethod::visible()
             ->where('code', '!=', 'kpk')
             ->get();
+
+        $bankList = $paymentMethods->filter(fn ($m) => $m->is_bank)->values();
+        $qrisList = $paymentMethods->filter(fn ($m) => $m->is_qris)->values();
+        $cashList = $paymentMethods->filter(fn ($m) => $m->is_cash)->values();
+
+        // Hanya yang benar-benar bisa dipakai.
+        $bankUsable = $bankList->filter(fn ($m) => $m->is_available && $m->bank_detail !== null);
+        $qrisUsable = $qrisList->filter(fn ($m) => $m->is_available);
+        $cashUsable = $cashList->filter(fn ($m) => $m->is_available);
 
         return view('checkout.pt', [
             'plans' => $plans,
             'selected' => $selected,
-            'methods' => $methods,
+            'bankList' => $bankList,
+            'qrisList' => $qrisList,
+            'cashList' => $cashList,
+            'bankUsable' => $bankUsable,
+            'qrisUsable' => $qrisUsable,
+            'cashUsable' => $cashUsable,
             'manual' => config('aqwa.manual'),
             'qrisStatic' => config('aqwa.qris_static'),
         ]);
@@ -112,6 +127,20 @@ class PtCheckoutController extends Controller
         }
 
         $method = $methodCode ? PaymentMethod::where('code', $methodCode)->first() : null;
+
+        // Metode harus benar-benar tersedia (bukan yang berstatus tutup).
+        if (! $method || ! $method->is_available) {
+            throw ValidationException::withMessages([
+                'payment_method_code' => 'Metode pembayaran yang kamu pilih belum tersedia. Pilih metode lain.',
+            ]);
+        }
+
+        // Bank harus punya nomor rekening supaya bisa ditransfer.
+        if ($method->is_bank && $method->bank_detail === null) {
+            throw ValidationException::withMessages([
+                'payment_method_code' => 'Rekening '.$method->name.' belum diatur admin. Pilih metode lain.',
+            ]);
+        }
 
         $amount = (int) $plan->effective_price;
         $code = $isManual ? $this->uniqueCode->generate() : null;
