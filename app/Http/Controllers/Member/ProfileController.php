@@ -63,7 +63,10 @@ class ProfileController extends Controller
             ]);
         }
 
-        $request->user()->update(['password' => Hash::make($data['password'])]);
+        $request->user()->update([
+            'password' => Hash::make($data['password']),
+            'password_set_at' => now(),
+        ]);
 
         return back()->with('status', 'Password berhasil diubah.');
     }

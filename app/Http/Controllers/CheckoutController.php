@@ -519,6 +519,7 @@ class CheckoutController extends Controller
                 'phone' => $data['phone'],
                 'gender' => $data['gender'],
                 'password' => Hash::make($data['password']),
+                'password_set_at' => now(),
                 'weight_kg' => $data['weight_kg'] ?? null,
                 'height_cm' => $data['height_cm'] ?? null,
                 'address' => $data['address'] ?? null,
