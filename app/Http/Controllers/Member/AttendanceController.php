@@ -65,14 +65,30 @@ class AttendanceController extends Controller
     /**
      * Scan QR statis di gym: otomatis check-in kalau belum masuk,
      * check-out kalau sedang di dalam.
+     *
+     * Dilindungi idempotency key: kalau form terkirim dua kali (double tap,
+     * browser retry, atau scanner memicu submit ganda), hanya yang pertama
+     * diproses.
      */
     public function scan(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'token' => ['required', 'string', 'max:64'],
+            'scan_key' => ['nullable', 'string', 'max:64'],
         ], [
             'token.required' => 'Masukkan kode QR lokasi.',
         ]);
+
+        $key = trim((string) ($data['scan_key'] ?? ''));
+
+        if ($key !== '') {
+            $cacheKey = 'attendance-scan:'.$request->user()->id.':'.$key;
+
+            // Cache::add() hanya berhasil sekali untuk key yang sama.
+            if (! \Illuminate\Support\Facades\Cache::add($cacheKey, true, now()->addMinutes(2))) {
+                return back()->with('status', 'Scan sudah diproses. Tidak ada perubahan baru.');
+            }
+        }
 
         $result = $this->attendance->toggleByLocation($request->user(), $data['token']);
 

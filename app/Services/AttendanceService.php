@@ -30,6 +30,16 @@ class AttendanceService
     public const SOURCE_ADMIN = 'admin';
     public const SOURCE_QR = 'qr';
 
+    /**
+     * Durasi minimum sebelum scan QR kedua dianggap check-out.
+     *
+     * Mencegah check-in langsung diikuti check-out karena double submit
+     * atau scan ganda beruntun (bug production: durasi 0j 0m).
+     */
+    public const MIN_SESSION_MINUTES = 5;
+
+    public const MIN_SESSION_SECONDS = self::MIN_SESSION_MINUTES * 60;
+
     public function now(): Carbon
     {
         return Carbon::now('Asia/Jakarta');
@@ -311,6 +321,18 @@ class AttendanceService
             return ['ok' => false, 'message' => 'Belum ada check-in hari ini.', 'attendance' => null];
         }
 
+        // Jangan izinkan check-out sesi yang baru saja dimulai.
+        $elapsed = (int) $attendance->checked_in_at->diffInSeconds($at, false);
+
+        if ($elapsed < self::MIN_SESSION_SECONDS) {
+            return [
+                'ok' => false,
+                'message' => 'Kamu baru check-in pukul '.$attendance->checked_in_at->format('H:i')
+                    .'. Check-out bisa dilakukan setelah '.self::MIN_SESSION_MINUTES.' menit.',
+                'attendance' => $attendance,
+            ];
+        }
+
         $attendance->update([
             'checked_out_at' => $at,
             'checked_out_by' => $by,
@@ -382,13 +404,40 @@ class AttendanceService
      *
      * @return array{ok:bool,message:string,attendance:?Attendance,action:?string}
      */
+    /**
+     * Scan QR statis di pintu masuk gym.
+     *
+     * Otomatis check-in kalau belum masuk, check-out kalau sedang di dalam.
+     *
+     * PENTING: kalau sesi baru saja dimulai (kurang dari MIN_SESSION_MINUTES),
+     * scan berikutnya TIDAK dianggap check-out. Ini mencegah bug nyata di
+     * production: user scan sekali, browser mengirim form dua kali (atau user
+     * scan dua kali beruntun), sehingga check-in langsung diikuti check-out
+     * dengan durasi 0 menit.
+     */
     public function toggleByLocation(User $user, string $code): array
     {
         if (! $this->isValidLocationCode($code)) {
             return ['ok' => false, 'message' => 'QR lokasi tidak dikenali.', 'attendance' => null, 'action' => null];
         }
 
-        if ($this->openSession($user)) {
+        $open = $this->openSession($user);
+
+        if ($open) {
+            // Sesi baru saja dimulai -> jangan check-out, anggap scan ganda.
+            $elapsed = (int) $open->checked_in_at->diffInSeconds($this->now(), false);
+
+            if ($elapsed < self::MIN_SESSION_SECONDS) {
+                return [
+                    'ok' => true,
+                    'message' => 'Kamu sudah check-in pukul '.$open->checked_in_at->format('H:i')
+                        .'. Scan berikutnya untuk check-out akan aktif setelah '
+                        .self::MIN_SESSION_MINUTES.' menit.',
+                    'attendance' => $open,
+                    'action' => 'ignored',
+                ];
+            }
+
             $result = $this->checkOut($user);
 
             return [...$result, 'action' => 'checkout'];

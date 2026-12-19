@@ -240,6 +240,7 @@
 
     <form method="POST" action="{{ route('member.attendance.scan') }}" data-scan-form>
       @csrf
+      <input type="hidden" name="scan_key" value="" data-scan-key>
       <div class="mb-field">
         <label for="token">Kode QR lokasi</label>
         <input type="text" id="token" name="token" placeholder="Tempel kode QR di sini" autocomplete="off" required>

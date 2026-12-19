@@ -24,6 +24,27 @@
   var canvas = document.createElement('canvas');
   var ctx = canvas.getContext('2d', { willReadFrequently: true });
   var running = false;
+  var submitting = false;
+
+  /**
+   * Kunci idempotensi: satu kode QR hanya diproses sekali per upaya.
+   *
+   * Scanner bisa mendeteksi QR yang sama di beberapa frame beruntun, dan
+   * browser bisa mengirim form dua kali. Tanpa kunci ini, scan pertama
+   * check-in lalu scan kedua langsung check-out (durasi 0 menit).
+   */
+  function newScanKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function setScanKey() {
+    var field = modal.querySelector('[data-scan-key]');
+    if (field) field.value = newScanKey();
+  }
 
   function showError(message) {
     if (!errorBox) return;
@@ -59,10 +80,12 @@
   }
 
   function submitCode(code) {
-    if (!code) return;
+    if (!code || submitting) return;
 
+    submitting = true;
     stop();
     input.value = code;
+    setScanKey();
 
     if (typeof form.requestSubmit === 'function') {
       form.requestSubmit();
@@ -146,6 +169,25 @@
     startBtn.addEventListener('click', start);
   }
 
+  // Setiap kali modal dibuka, siapkan kunci baru dan izinkan submit lagi.
+  document.querySelectorAll('[data-modal-open="modalScan"]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      submitting = false;
+      clearError();
+      setScanKey();
+      if (wrap) wrap.hidden = true;
+    });
+  });
+
+  // Form yang dikirim manual (ketik kode) juga dapat kunci baru.
+  if (form) {
+    form.addEventListener('submit', function () {
+      if (!submitting) {
+        setScanKey();
+      }
+    });
+  }
+
   // Hentikan kamera saat modal ditutup.
   modal.querySelectorAll('[data-modal-close]').forEach(function (btn) {
     btn.addEventListener('click', stop);
@@ -153,13 +195,5 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') stop();
-  });
-
-  // Kalau modal dibuka lagi, jangan biarkan kamera menyala otomatis.
-  document.querySelectorAll('[data-modal-open="modalScan"]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      clearError();
-      if (wrap) wrap.hidden = true;
-    });
   });
 })();
