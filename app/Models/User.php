@@ -33,6 +33,7 @@ class User extends Authenticatable
         'member_photo_at',
         'documents_completed_at',
         'is_admin',
+        'is_demo',
         'email_verified_at',
         'phone_verified_at',
         'birth_date',
@@ -87,6 +88,7 @@ class User extends Authenticatable
             'otp_expires_at' => 'datetime',
             'otp_enabled' => 'boolean',
             'is_admin' => 'boolean',
+            'is_demo' => 'boolean',
             'password' => 'hashed',
             'birth_date' => 'date',
             'signature_signed_at' => 'datetime',
@@ -312,6 +314,16 @@ class User extends Authenticatable
         }
 
         return $missing;
+    }
+
+    /**
+     * Hanya akun asli (bukan akun demo).
+     *
+     * Dipakai di rekap & laporan supaya data demo tidak mengotori angka.
+     */
+    public function scopeReal(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where('is_demo', false);
     }
 
     public function activeMembership(): HasOne

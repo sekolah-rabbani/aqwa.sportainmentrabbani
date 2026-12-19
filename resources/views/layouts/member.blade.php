@@ -129,6 +129,16 @@
     </header>
 
     <main class="mb-content" id="mb-main">
+      @if (auth()->user()?->is_demo)
+        <div class="mb-demo-banner">
+          <span class="mb-demo-badge">Mode Demo</span>
+          <span>
+            Kamu sedang memakai <strong>akun demo</strong>. Data di sini hanya contoh
+            dan tidak masuk ke rekap atau laporan resmi.
+          </span>
+        </div>
+      @endif
+
       @if (session('status'))
         <div class="mb-alert mb-alert-ok">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
